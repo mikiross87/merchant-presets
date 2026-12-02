@@ -101,7 +101,7 @@ test("untouched state fields survive", () => {
   assert.equal(r.state.starvation, 3);
 });
 
-import { nutritionOfItem, snRecordsUse, usageConsumes } from "../scripts/nutrition.mjs";
+import { nutritionOfItem, snRecordsUse, usageConsumes, weightInPounds } from "../scripts/nutrition.mjs";
 
 const water = new Set(["water-pint", "ale", "wine-common"]);
 // Simple Nutrition 1.0/1.1 count a pint per drink.
@@ -205,8 +205,6 @@ test("meals feed only through an active Simple Nutrition 1.0 or later", () => {
   assert.equal(mealsFeed(undefined, newer), false);
 });
 
-import * as weightRules from "../scripts/nutrition.mjs";
-
 // dnd5e's convertWeight by version. 5.3/6.0 take `to` as a string and return a number. 6.1 takes
 // an options object and returns { value, units }; the old form still works there but logs two
 // deprecations that dnd5e 6.3 turns into failures (#305).
@@ -231,7 +229,6 @@ function dnd5e61() {
 }
 
 test("a weight in pounds comes out right on dnd5e 6.1+ without the deprecated call form (#305)", () => {
-  const { weightInPounds } = weightRules;
   const dnd5e = dnd5e61();
   assert.equal(weightInPounds(1, "kg", dnd5e.convertWeight, "6.1.2", isNewerVersion), KG);
   assert.equal(weightInPounds(0.5, "lb", dnd5e.convertWeight, "6.3.0", isNewerVersion), 0.5);
@@ -239,7 +236,6 @@ test("a weight in pounds comes out right on dnd5e 6.1+ without the deprecated ca
 });
 
 test("a weight in pounds still comes out right on dnd5e 5.3 and 6.0 (#305)", () => {
-  const { weightInPounds } = weightRules;
   assert.equal(weightInPounds(1, "kg", dnd5e60(), "6.0.6", isNewerVersion), KG);
   assert.equal(weightInPounds(0.5, "lb", dnd5e60(), "5.3.0", isNewerVersion), 0.5);
 });

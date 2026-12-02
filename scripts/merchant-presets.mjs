@@ -9,7 +9,7 @@
 import { libWrapper } from "./libwrapper-shim.mjs";
 import { FOLLOW_CLOCK_MODES, worldFollowsClock } from "./clock.mjs";
 import { accessModeOf, accessOf, accessOwnership, actorInReach, canOpenOn, canVisit } from "./reach.mjs";
-import { applyMeal, mealsFeed, NUTRITION_MINIMUM, NUTRITION_MODULE, nutritionOfItem, oneAtATime, snRecordsUse, usageConsumes } from "./nutrition.mjs";
+import { applyMeal, mealsFeed, NUTRITION_MINIMUM, NUTRITION_MODULE, nutritionOfItem, oneAtATime, snRecordsUse, usageConsumes, weightInPounds } from "./nutrition.mjs";
 import { activityEffects, actorEffects, castActivity, castFlavor, castingMessage, castsIn, chatRecipients, spellCard, spellCards }
   from "./casting.mjs";
 import { isPreset, keepableItems, listShops, needsWiring, planShop, retiredGoods, rollsOnArrival, TIERS, tierOf } from "./shop.mjs";
@@ -862,7 +862,8 @@ async function countActivityMeal(activity, usageConfig) {
     type: item.type,
     consumableType: item.system.type?.value,
     identifier: item.system.identifier,
-    weightLb: game.dnd5e.utils.convertWeight(item.system.weight?.value ?? 0, item.system.weight?.units ?? "lb", "lb")
+    weightLb: weightInPounds(item.system.weight?.value ?? 0, item.system.weight?.units ?? "lb",
+      game.dnd5e.utils.convertWeight, game.system.version, foundry.utils.isNewerVersion)
   }, cfg);
   if (!nutrition) return;
 

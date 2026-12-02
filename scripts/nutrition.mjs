@@ -151,6 +151,25 @@ export function snRecordsUse(usageConfig) {
 }
 
 /**
+ * An item's weight in pounds through dnd5e's own convertWeight, in the call form
+ * the running dnd5e takes. 6.1 moved `to` into an options object and made the
+ * function return { value, units } unless `legacy` is false; the old form still
+ * works there but logs two deprecations, and 6.3 removes it (#305). 5.3 and 6.0
+ * only know the old form. Simple Nutrition 1.3 branches the same way.
+ *
+ * @param {number} value
+ * @param {string} units  The item's weight units ("lb", "kg", …).
+ * @param {Function} convertWeight  game.dnd5e.utils.convertWeight
+ * @param {string} systemVersion  game.system.version
+ * @param {(a: string, b: string) => boolean} isNewerVersion  foundry.utils.isNewerVersion
+ * @returns {number}
+ */
+export function weightInPounds(value, units, convertWeight, systemVersion, isNewerVersion) {
+  if (isNewerVersion("6.1", systemVersion)) return convertWeight(value, units, "lb");
+  return convertWeight(value, units, { to: "lb", legacy: false }).value;
+}
+
+/**
  * Did an activity use actually consume its item? dnd5e lets the user untick
  * consumption in the usage dialog, which lands in usageConfig.consume as
  * false, { resources: false } or an empty resources list.
