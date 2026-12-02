@@ -104,32 +104,36 @@ test("untouched state fields survive", () => {
 import { nutritionOfItem, usageConsumes } from "../scripts/nutrition.mjs";
 
 const water = new Set(["water-pint", "ale", "wine-common"]);
+// Simple Nutrition 1.0/1.1 count a pint per drink.
+const sn11 = { WATER_IDENTIFIERS: water, WATER_ITEM_AMOUNT: 0.125 };
 const ale = { type: "consumable", consumableType: "food", identifier: "ale", weightLb: 0.5 };
 const bread = { type: "consumable", consumableType: "food", identifier: "bread", weightLb: 1 };
 
 test("a registered drink is water, worth one pint, never food", () => {
-  assert.deepEqual(nutritionOfItem(ale, water, 0.125), { food: 0, water: 0.125 });
+  assert.deepEqual(nutritionOfItem(ale, sn11), { food: 0, water: 0.125 });
 });
 
 test("a registered drink is water by its weight under Simple Nutrition 1.2+ (#315)", () => {
   // 1.2 replaced WATER_ITEM_AMOUNT (a pint per drink) with WATER_GALLONS_PER_POUND (by weight).
-  // The runtime passes the config's WATER_ITEM_AMOUNT, which 1.2+ no longer exports.
   const sn12 = { WATER_IDENTIFIERS: water, WATER_GALLONS_PER_POUND: 0.125 };
   // Simple Nutrition credits a 0.5 lb mug of ale 0.0625 gal; we must credit the same.
-  assert.deepEqual(nutritionOfItem(ale, sn12.WATER_IDENTIFIERS, sn12.WATER_ITEM_AMOUNT), { food: 0, water: 0.0625 });
+  assert.deepEqual(nutritionOfItem(ale, sn12), { food: 0, water: 0.0625 });
+  assert.deepEqual(nutritionOfItem(bread, sn12), { food: 1, water: 0 });
+  // a weightless drink has no amount by weight; Simple Nutrition's own dialog decides that one
+  assert.equal(nutritionOfItem({ ...ale, weightLb: 0 }, sn12), null);
 });
 
 test("other food consumables are food by weight", () => {
-  assert.deepEqual(nutritionOfItem(bread, water, 0.125), { food: 1, water: 0 });
+  assert.deepEqual(nutritionOfItem(bread, sn11), { food: 1, water: 0 });
 });
 
 test("things Simple Nutrition would not list are not nutrition", () => {
-  assert.equal(nutritionOfItem({ ...bread, type: "loot" }, water, 0.125), null);
-  assert.equal(nutritionOfItem({ ...bread, consumableType: "potion" }, water, 0.125), null);
-  assert.equal(nutritionOfItem({ ...bread, weightLb: 0 }, water, 0.125), null);
-  assert.equal(nutritionOfItem({ ...bread, identifier: "waterskin" }, water, 0.125), null);
+  assert.equal(nutritionOfItem({ ...bread, type: "loot" }, sn11), null);
+  assert.equal(nutritionOfItem({ ...bread, consumableType: "potion" }, sn11), null);
+  assert.equal(nutritionOfItem({ ...bread, weightLb: 0 }, sn11), null);
+  assert.equal(nutritionOfItem({ ...bread, identifier: "waterskin" }, sn11), null);
   // loose water needs a waterskin around it; that is Simple Nutrition's call, not ours
-  assert.equal(nutritionOfItem({ ...ale, identifier: "water-pint" }, water, 0.125), null);
+  assert.equal(nutritionOfItem({ ...ale, identifier: "water-pint" }, sn11), null);
 });
 
 test("a use only counts when it actually consumed the item", () => {

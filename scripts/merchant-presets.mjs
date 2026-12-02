@@ -698,8 +698,9 @@ function registerRestock() {
  * a live Set at call time, so adding our identifiers is enough — no patching.
  * The trade-off is forced by that module's own design: `getFoodCandidates`
  * rejects anything in the same Set, so a drink counts as water *instead of*
- * food, never both. Each is worth WATER_ITEM_AMOUNT (a pint); a Medium creature
- * needs a gallon a day, so eight mugs.
+ * food, never both. From 1.2 each is worth its weight × WATER_GALLONS_PER_POUND
+ * (a 0.5 lb mug of ale is 1/16 gallon); 1.0 and 1.1 count a pint per drink
+ * (WATER_ITEM_AMOUNT). A Medium creature needs a gallon a day.
  */
 async function registerDrinks() {
   if (!game.modules.get(NUTRITION_MODULE)?.active) return;
@@ -859,7 +860,7 @@ async function countActivityMeal(activity, usageConfig) {
     consumableType: item.system.type?.value,
     identifier: item.system.identifier,
     weightLb: game.dnd5e.utils.convertWeight(item.system.weight?.value ?? 0, item.system.weight?.units ?? "lb", "lb")
-  }, cfg.WATER_IDENTIFIERS, cfg.WATER_ITEM_AMOUNT);
+  }, cfg);
   if (!nutrition) return;
 
   const result = await creditMeal(actor, cfg, sn, nutrition, 1);
