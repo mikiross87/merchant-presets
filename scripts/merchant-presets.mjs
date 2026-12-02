@@ -1384,18 +1384,17 @@ function registerHaggleMessage() {
 
     async _prepareContext() {
       const call = this.toObject();
-      // Only a GM's card is a call: a player could post one of their own with any DC (`rollHaggle`).
-      const trusted = !!this.parent.author?.isGM;
       const actor = typeof call.actor === "string" ? fromUuidSync(call.actor, { strict: false }) : null;
       // Past its end the buttons go; nothing sweeps the card itself, and a click still lapses it.
-      const view = haggleCardView(call, game.time.worldTime, { isGM: game.user.isGM, owner: !!actor?.testUserPermission(game.user, "OWNER") });
+      const view = haggleCardView(call, game.time.worldTime, { isGM: game.user.isGM,
+        owner: !!actor?.testUserPermission(game.user, "OWNER"), fromGM: !!this.parent.author?.isGM });
       const text = { "Haggle call": () => callText(call), "Lapsed": () => haggleText("Lapsed"), "Haggle result": () => rolledText(call) };
       return {
         shopImg: call.shopImg, shopName: call.shopName, when: call.when,
         whisper: haggleText("Whisper"), kicker: haggleText("Kicker"),
         lines: view.lines.map(pen => ({ pen, cls: pen === "Lapsed" ? "lapsed" : "line", text: text[pen]() })),
-        gm: trusted && view.gm ? haggleText(view.gm, call) : null,
-        rolls: trusted ? view.rolls.map(skill => ({ skill, label: haggleText("Roll", { skill: skillName(skill) }) })) : []
+        gm: view.gm ? haggleText(view.gm, call) : null,
+        rolls: view.rolls.map(skill => ({ skill, label: haggleText("Roll", { skill: skillName(skill) }) }))
       };
     }
   }

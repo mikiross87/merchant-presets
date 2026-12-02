@@ -133,14 +133,17 @@ export function showsRollButtons(call, worldTime, { isGM, owner }) {
  * What a haggle card draws for one reader (#235, design XAkJh): its line layers by state (the
  * call; the call then "Lapsed"; the result), the GM line's key for a GM (`GmRolled` once rolled,
  * `GmCall` otherwise; TAgKK, kA5Xw), and the skills to offer Roll buttons for (`showsRollButtons`).
+ * Only a GM's card is a call (`fromGM`): a player could post one of their own with any DC, and
+ * theirs draws neither.
  *
  * @param {object} call  a card's call
  * @param {number} worldTime
- * @param {{isGM: boolean, owner: boolean}} viewer
+ * @param {{isGM: boolean, owner: boolean, fromGM: boolean}} viewer  `fromGM`: the card's author is a GM
  * @returns {{lines: string[], gm: "GmCall"|"GmRolled"|null, rolls: string[]}}
  */
 export function haggleCardView(call, worldTime, viewer) {
   const lines = call.state === "rolled" ? ["Haggle result"] : call.state === "lapsed" ? ["Haggle call", "Lapsed"] : ["Haggle call"];
+  if (!viewer.fromGM) return { lines, gm: null, rolls: [] };
   const gm = viewer.isGM ? (call.state === "rolled" ? "GmRolled" : "GmCall") : null;
   return { lines, gm, rolls: showsRollButtons(call, worldTime, viewer) ? allowedSkills(call) : [] };
 }
