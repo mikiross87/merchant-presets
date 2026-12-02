@@ -146,6 +146,21 @@ test("a use only counts when it actually consumed the item", () => {
   assert.equal(usageConsumes({ consume: { resources: [] } }), false);
 });
 
+import * as nutritionRules from "../scripts/nutrition.mjs";
+
+test("a use Simple Nutrition records from its own dialog choice is left to it (#316)", () => {
+  const { snRecordsUse } = nutritionRules;
+  // Its onPostUseActivity credits food, water and both; we must not credit the same use again.
+  assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "food" } }), true);
+  assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "water" } }), true);
+  assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "both" } }), true);
+  // "none", a skipped dialog, or its dialog integration turned off: nobody else counts it.
+  assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "none" } }), false);
+  assert.equal(snRecordsUse({ "simple-nutrition-5e": { extra: 1 } }), false);
+  assert.equal(snRecordsUse({}), false);
+  assert.equal(snRecordsUse(undefined), false);
+});
+
 import { oneAtATime } from "../scripts/nutrition.mjs";
 
 // Foundry applies a flag update locally only once the server answers, so a
