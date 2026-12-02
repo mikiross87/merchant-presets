@@ -11,6 +11,8 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-02
+
 ### Changed
 
 - Verified on dnd5e 6.1.2 and Foundry 14.371. dnd5e 5.3.0 or later is
@@ -591,7 +593,8 @@ trades out itself. For GMs upgrading a world:
 - Containers stocked as separate items, one each
 - Original item descriptions and SRD prices throughout
 
-[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/mikiross87/merchant-presets/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/mikiross87/merchant-presets/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/mikiross87/merchant-presets/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/mikiross87/merchant-presets/compare/v2.2.0...v2.3.0
