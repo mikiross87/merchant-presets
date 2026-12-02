@@ -101,7 +101,7 @@ test("untouched state fields survive", () => {
   assert.equal(r.state.starvation, 3);
 });
 
-import { nutritionOfItem, snRecordsUse, usageConsumes } from "../scripts/nutrition.mjs";
+import { nutritionOfItem, snRecordsUse, usageConsumes, weightInPounds } from "../scripts/nutrition.mjs";
 
 const water = new Set(["water-pint", "ale", "wine-common"]);
 // Simple Nutrition 1.0/1.1 count a pint per drink.
@@ -203,4 +203,40 @@ test("meals feed only through an active Simple Nutrition 1.0 or later", () => {
   assert.equal(mealsFeed({ active: true, version: "0.9.3" }, newer), false);
   assert.equal(mealsFeed({ active: false, version: "1.2.0" }, newer), false);
   assert.equal(mealsFeed(undefined, newer), false);
+});
+
+// dnd5e's convertWeight by version. 5.3/6.0 take `to` as a string and return a number. 6.1 takes
+// an options object and returns { value, units }; the old form still works there but logs two
+// deprecations that dnd5e 6.3 turns into failures (#305).
+const KG = 2.20462;
+const toLb = (value, from) => (from === "kg" ? value * KG : value);
+// foundry.utils.isNewerVersion for plain dotted versions.
+const isNewerVersion = (a, b) => a.localeCompare(b, undefined, { numeric: true }) > 0;
+function dnd5e60() {
+  return (value, from, to) => {
+    if (typeof to !== "string") throw new TypeError("dnd5e 6.0 takes `to` as a string");
+    return toLb(value, from);
+  };
+}
+function dnd5e61() {
+  const deprecations = [];
+  const convertWeight = (value, from, options) => {
+    if (typeof options === "string") { deprecations.push("to parameter"); options = { to: options }; }
+    if (options?.legacy !== false) { deprecations.push("legacy return"); return toLb(value, from); }
+    return { value: toLb(value, from), units: options.to };
+  };
+  return { convertWeight, deprecations };
+}
+
+test("a weight in pounds comes out right on dnd5e 6.1+ without the deprecated call form (#305)", () => {
+  const dnd5e = dnd5e61();
+  assert.equal(weightInPounds(1, "kg", dnd5e.convertWeight, "6.1.0", isNewerVersion), KG);
+  assert.equal(weightInPounds(1, "kg", dnd5e.convertWeight, "6.1.2", isNewerVersion), KG);
+  assert.equal(weightInPounds(0.5, "lb", dnd5e.convertWeight, "6.3.0", isNewerVersion), 0.5);
+  assert.deepEqual(dnd5e.deprecations, []);
+});
+
+test("a weight in pounds still comes out right on dnd5e 5.3 and 6.0 (#305)", () => {
+  assert.equal(weightInPounds(1, "kg", dnd5e60(), "6.0.6", isNewerVersion), KG);
+  assert.equal(weightInPounds(0.5, "lb", dnd5e60(), "5.3.0", isNewerVersion), 0.5);
 });

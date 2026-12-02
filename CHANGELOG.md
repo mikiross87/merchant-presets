@@ -11,6 +11,13 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Fixed
+
+- On dnd5e 6.1 or later, eating or drinking a good from the character
+  sheet with Simple Nutrition 5e active no longer logs two deprecation
+  warnings from Merchant Presets, and keeps working once dnd5e 6.3
+  drops the old call (#305).
+
 ## [2.5.1] - 2026-12-02
 
 ### Changed
