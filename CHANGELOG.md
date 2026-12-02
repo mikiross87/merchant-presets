@@ -11,6 +11,12 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Changed
+
+- The Crowbar and the Sling on the shelves use dnd5e 6.1's new icons, the
+  same as the system's own compendium. Merchants dragged in fresh pick
+  them up; shops already in a world keep the old icons (#307).
+
 ### Fixed
 
 - On dnd5e 6.1 or later, eating or drinking a good from the character
