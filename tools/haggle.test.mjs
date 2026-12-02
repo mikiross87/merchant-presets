@@ -225,3 +225,33 @@ test("the card's public result names the side and outcome, never the DC", () => 
   assert.deepEqual(haggleCard({ side: "buy", outcome: "fail" }), { key: "buy.fail", percent: null });
   assert.deepEqual(haggleCard({ side: "buy", outcome: "botch" }), { key: "buy.botch", percent: 10 });
 });
+
+import * as cardRules from "../scripts/haggle.mjs";
+
+/* ---------------------------------------------------------------- the card's view (#235) */
+
+test("a card's lines follow its state: the call, the call then Lapsed, or the result (design XAkJh)", () => {
+  const { haggleCardView } = cardRules;
+  const player = { isGM: false, owner: true };
+  assert.deepEqual(haggleCardView(call(), at(2, 11), player).lines, ["Haggle call"]);
+  assert.deepEqual(haggleCardView(call({ state: "lapsed" }), at(2, 11), player).lines, ["Haggle call", "Lapsed"]);
+  assert.deepEqual(haggleCardView(call({ state: "rolled" }), at(2, 11), player).lines, ["Haggle result"]);
+});
+
+test("a GM reads the GM line, for a call or a roll, and never the Roll buttons (design TAgKK, kA5Xw)", () => {
+  const { haggleCardView } = cardRules;
+  const gm = { isGM: true, owner: true };
+  assert.deepEqual(haggleCardView(call(), at(2, 11), gm), { lines: ["Haggle call"], gm: "GmCall", rolls: [] });
+  assert.equal(haggleCardView(call({ state: "lapsed" }), at(2, 11), gm).gm, "GmCall");
+  assert.equal(haggleCardView(call({ state: "rolled" }), at(2, 11), gm).gm, "GmRolled");
+});
+
+test("the character's player gets a Roll button per allowed skill while the call is rollable (design lC50W, b5cMp)", () => {
+  const { haggleCardView } = cardRules;
+  const player = { isGM: false, owner: true };
+  assert.deepEqual(haggleCardView(call({ skill: null }), at(2, 11), player), { lines: ["Haggle call"], gm: null, rolls: HAGGLE_SKILLS });
+  assert.deepEqual(haggleCardView(call({ skill: "dec" }), at(2, 11), player).rolls, ["dec"]);
+  assert.deepEqual(haggleCardView(call(), at(2, 19, 1), player).rolls, []);
+  assert.deepEqual(haggleCardView(call(), at(2, 11), { isGM: false, owner: false }).rolls, []);
+  assert.deepEqual(haggleCardView(call({ state: "lapsed" }), at(2, 11), player).rolls, []);
+});
