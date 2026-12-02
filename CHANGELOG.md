@@ -11,6 +11,17 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Fixed
+
+- With Simple Nutrition 5e 1.2 or later, ale and wine drunk from the
+  character sheet count as water again, by their weight as Simple
+  Nutrition counts them. Before, they gave no water when the usage
+  dialog was skipped, and the notice read "Food 0 lb" (#315).
+- Food or drink used from the character sheet no longer counts twice
+  when the player picks Food, Water or Both under Nutrition in Simple
+  Nutrition 5e's usage dialog. That choice now decides what the use
+  is worth (#316).
+
 ## [2.5.0] - 2026-10-31
 
 ### Added

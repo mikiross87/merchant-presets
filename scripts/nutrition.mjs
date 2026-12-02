@@ -109,26 +109,45 @@ export function oneAtATime(key, task) {
 /**
  * What one unit of an item is worth when eaten or drunk, by Simple Nutrition's
  * own rules (scripts/nutrition/consumption.mjs, getFoodCandidates/getWaterCandidates):
- * only consumables; a registered water identifier is a pint of water and never
- * food; any other consumable of type "food" is food by its weight in pounds.
+ * only consumables; a registered water identifier is water and never food; any
+ * other consumable of type "food" is food by its weight in pounds. Water follows
+ * the installed version: 1.2+ counts a drink by weight (WATER_GALLONS_PER_POUND,
+ * #315), 1.0 and 1.1 count a pint per drink (WATER_ITEM_AMOUNT).
  * Loose "water-pint" only counts inside a waterskin, which needs the live
  * document to judge, so it is left to Simple Nutrition's own dialog.
  *
  * @param {object} item  { type, consumableType, identifier, weightLb }
- * @param {Set<string>} waterIdentifiers  Simple Nutrition's WATER_IDENTIFIERS.
- * @param {number} waterAmount  Simple Nutrition's WATER_ITEM_AMOUNT (gallons).
+ * @param {object} sn  Simple Nutrition's config.mjs: WATER_IDENTIFIERS, and
+ *                     WATER_GALLONS_PER_POUND (1.2+) or WATER_ITEM_AMOUNT (gallons, 1.0/1.1).
  * @returns {{ food: number, water: number } | null}  null when it is not nutrition.
  */
-export function nutritionOfItem(item, waterIdentifiers, waterAmount) {
+export function nutritionOfItem(item, sn) {
   if (item.type !== "consumable") return null;
-  if (waterIdentifiers.has(item.identifier)) {
+  if (sn.WATER_IDENTIFIERS.has(item.identifier)) {
     if (item.identifier === "water-pint") return null;
-    return { food: 0, water: waterAmount };
+    if (sn.WATER_GALLONS_PER_POUND === undefined) return { food: 0, water: sn.WATER_ITEM_AMOUNT };
+    if (!(item.weightLb > 0)) return null;
+    return { food: 0, water: item.weightLb * sn.WATER_GALLONS_PER_POUND };
   }
   if (item.consumableType !== "food") return null;
   if (item.identifier === "waterskin") return null;
   if (!(item.weightLb > 0)) return null;
   return { food: item.weightLb, water: 0 };
+}
+
+/**
+ * Will Simple Nutrition credit this use itself? From 1.1 its usage dialog has a
+ * Nutrition choice, and its own dnd5e.postUseActivity handler
+ * (scripts/nutrition/activity.mjs, onPostUseActivity) credits food, water or
+ * both from it. Counting the same use again would feed the character twice
+ * (#316), so such a use is left to it. "none", a skipped dialog, or its dialog
+ * integration turned off leave no choice, and the use is ours to count.
+ *
+ * @param {object} usageConfig  dnd5e's ActivityUseConfiguration.
+ * @returns {boolean}
+ */
+export function snRecordsUse(usageConfig) {
+  return ["food", "water", "both"].includes(usageConfig?.[NUTRITION_MODULE]?.nutrition);
 }
 
 /**
