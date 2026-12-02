@@ -101,7 +101,7 @@ test("untouched state fields survive", () => {
   assert.equal(r.state.starvation, 3);
 });
 
-import { nutritionOfItem, usageConsumes } from "../scripts/nutrition.mjs";
+import { nutritionOfItem, snRecordsUse, usageConsumes } from "../scripts/nutrition.mjs";
 
 const water = new Set(["water-pint", "ale", "wine-common"]);
 // Simple Nutrition 1.0/1.1 count a pint per drink.
@@ -146,10 +146,7 @@ test("a use only counts when it actually consumed the item", () => {
   assert.equal(usageConsumes({ consume: { resources: [] } }), false);
 });
 
-import * as nutritionRules from "../scripts/nutrition.mjs";
-
 test("a use Simple Nutrition records from its own dialog choice is left to it (#316)", () => {
-  const { snRecordsUse } = nutritionRules;
   // Its onPostUseActivity credits food, water and both; we must not credit the same use again.
   assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "food" } }), true);
   assert.equal(snRecordsUse({ "simple-nutrition-5e": { nutrition: "water" } }), true);
