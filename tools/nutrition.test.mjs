@@ -111,6 +111,14 @@ test("a registered drink is water, worth one pint, never food", () => {
   assert.deepEqual(nutritionOfItem(ale, water, 0.125), { food: 0, water: 0.125 });
 });
 
+test("a registered drink is water by its weight under Simple Nutrition 1.2+ (#315)", () => {
+  // 1.2 replaced WATER_ITEM_AMOUNT (a pint per drink) with WATER_GALLONS_PER_POUND (by weight).
+  // The runtime passes the config's WATER_ITEM_AMOUNT, which 1.2+ no longer exports.
+  const sn12 = { WATER_IDENTIFIERS: water, WATER_GALLONS_PER_POUND: 0.125 };
+  // Simple Nutrition credits a 0.5 lb mug of ale 0.0625 gal; we must credit the same.
+  assert.deepEqual(nutritionOfItem(ale, sn12.WATER_IDENTIFIERS, sn12.WATER_ITEM_AMOUNT), { food: 0, water: 0.0625 });
+});
+
 test("other food consumables are food by weight", () => {
   assert.deepEqual(nutritionOfItem(bread, water, 0.125), { food: 1, water: 0 });
 });
