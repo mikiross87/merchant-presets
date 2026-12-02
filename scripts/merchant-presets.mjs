@@ -9,7 +9,7 @@
 import { libWrapper } from "./libwrapper-shim.mjs";
 import { FOLLOW_CLOCK_MODES, worldFollowsClock } from "./clock.mjs";
 import { accessModeOf, accessOf, accessOwnership, actorInReach, canOpenOn, canVisit } from "./reach.mjs";
-import { applyMeal, mealsFeed, NUTRITION_MINIMUM, NUTRITION_MODULE, nutritionOfItem, oneAtATime, usageConsumes } from "./nutrition.mjs";
+import { applyMeal, mealsFeed, NUTRITION_MINIMUM, NUTRITION_MODULE, nutritionOfItem, oneAtATime, snRecordsUse, usageConsumes } from "./nutrition.mjs";
 import { activityEffects, actorEffects, castActivity, castFlavor, castingMessage, castsIn, chatRecipients, spellCard, spellCards }
   from "./casting.mjs";
 import { isPreset, keepableItems, listShops, needsWiring, planShop, retiredGoods, rollsOnArrival, TIERS, tierOf } from "./shop.mjs";
@@ -837,6 +837,8 @@ function creditMeal(actor, cfg, sn, nutrition, quantity) {
  * that owns the character — and records what Simple Nutrition would have for
  * the same item, by its own rules. Scoped to this module's goods: every other
  * item is Simple Nutrition's business (Kapuzenjoe/simple-nutrition-5e#4).
+ * From 1.1 Simple Nutrition records a use itself when its usage dialog's
+ * Nutrition choice is set, so such a use is left to it (snRecordsUse, #316).
  *
  * dnd5e has already consumed the use and reduced the quantity by the time
  * this fires; a use with consumption unticked is not a meal.
@@ -849,6 +851,7 @@ async function countActivityMeal(activity, usageConfig) {
   if (!nutritionFeeds()) return;
   if (!game.settings.get(MODULE, "activityFeeds")) return;
   if (!usageConsumes(usageConfig)) return;
+  if (snRecordsUse(usageConfig)) return;                   // its own dialog choice counts it (#316)
 
   const base = `modules/${NUTRITION_MODULE}/scripts`;
   const [cfg, sn] = await Promise.all([

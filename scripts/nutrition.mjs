@@ -136,6 +136,21 @@ export function nutritionOfItem(item, sn) {
 }
 
 /**
+ * Will Simple Nutrition credit this use itself? From 1.1 its usage dialog has a
+ * Nutrition choice, and its own dnd5e.postUseActivity handler
+ * (scripts/nutrition/activity.mjs, onPostUseActivity) credits food, water or
+ * both from it. Counting the same use again would feed the character twice
+ * (#316), so such a use is left to it. "none", a skipped dialog, or its dialog
+ * integration turned off leave no choice, and the use is ours to count.
+ *
+ * @param {object} usageConfig  dnd5e's ActivityUseConfiguration.
+ * @returns {boolean}
+ */
+export function snRecordsUse(usageConfig) {
+  return ["food", "water", "both"].includes(usageConfig?.[NUTRITION_MODULE]?.nutrition);
+}
+
+/**
  * Did an activity use actually consume its item? dnd5e lets the user untick
  * consumption in the usage dialog, which lands in usageConfig.consume as
  * false, { resources: false } or an empty resources list.
