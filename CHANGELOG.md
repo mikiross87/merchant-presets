@@ -11,6 +11,11 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Changed
+
+- Verified on dnd5e 6.1.2 and Foundry 14.371. dnd5e 5.3.0 or later is
+  still enough. (#306)
+
 ### Fixed
 
 - With Simple Nutrition 5e 1.2 or later, ale and wine drunk from the
