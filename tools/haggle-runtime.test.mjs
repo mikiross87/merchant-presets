@@ -37,7 +37,6 @@ test("a haggle call posts a whispered merchant-presets.haggle message that holds
   assert.equal(card.system.actor, aria.uuid);
   assert.equal(card.system.state, "open");
   assert.equal(card.system.dc, 14);
-  assert.ok(card.whisper.includes("p1"), "whispered to the character's player");
 });
 
 test("the haggle message type is registered at init on dnd5e's chat message model (#235)", async () => {

@@ -13,6 +13,10 @@ than for the code. Reference the issue or PR it closes.
 
 ### Changed
 
+- A haggle card is now a dnd5e chat card of its own, drawn on each
+  reader's screen, so its lines read in each player's own language. It
+  looks the same. A haggle call still open from before the update keeps
+  its text but loses its Roll buttons: call for the haggle again (#235).
 - The Crowbar and the Sling on the shelves use dnd5e 6.1's new icons, the
   same as the system's own compendium. Merchants dragged in fresh pick
   them up; shops already in a world keep the old icons (#307).
