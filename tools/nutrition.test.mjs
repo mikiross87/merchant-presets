@@ -230,6 +230,7 @@ function dnd5e61() {
 
 test("a weight in pounds comes out right on dnd5e 6.1+ without the deprecated call form (#305)", () => {
   const dnd5e = dnd5e61();
+  assert.equal(weightInPounds(1, "kg", dnd5e.convertWeight, "6.1.0", isNewerVersion), KG);
   assert.equal(weightInPounds(1, "kg", dnd5e.convertWeight, "6.1.2", isNewerVersion), KG);
   assert.equal(weightInPounds(0.5, "lb", dnd5e.convertWeight, "6.3.0", isNewerVersion), 0.5);
   assert.deepEqual(dnd5e.deprecations, []);

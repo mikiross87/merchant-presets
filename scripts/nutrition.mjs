@@ -165,7 +165,7 @@ export function snRecordsUse(usageConfig) {
  * @returns {number}
  */
 export function weightInPounds(value, units, convertWeight, systemVersion, isNewerVersion) {
-  if (isNewerVersion("6.1", systemVersion)) return convertWeight(value, units, "lb");
+  if (isNewerVersion("6.1.0", systemVersion)) return convertWeight(value, units, "lb");
   return convertWeight(value, units, { to: "lb", legacy: false }).value;
 }
 
