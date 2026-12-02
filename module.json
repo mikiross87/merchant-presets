@@ -38,6 +38,11 @@
       }
     ]
   },
+  "documentTypes": {
+    "ChatMessage": {
+      "haggle": {}
+    }
+  },
   "packs": [
     {
       "name": "merchants",

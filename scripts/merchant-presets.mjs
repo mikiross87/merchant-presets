@@ -18,9 +18,8 @@ import { categoryFor, lineTotalCp, planTrade, safeShopOf } from "./trade-plan.mj
 import { isDrainable, keptDay, LEVELS, planCustomersDefault, planDrain, tableAverage } from "./customers.mjs";
 import { customersTable, rollDay } from "./customers-world.mjs";
 import { activeDeal } from "./deals.mjs";
-import { allowedSkills, callable, checkRollMessage, haggleCard, haggleEnds, resolveCall, showsRollButtons, validCall } from "./haggle.mjs";
+import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
-import { icon } from "./icons.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
 import {
   adoptDrawn, clockOf, dropsNewMark, dueRestock, initialSchedule, intervalOf, isOpen, isItemLine, lineMemory, openSecondsPerDay, openSpansByDay, planRestock,
@@ -1218,44 +1217,10 @@ async function carryOutTrade(request, user) {
   return result;
 }
 
-/**
- * A trade receipt's icons, drawn into its slots on every client as it renders (trade-desk.mjs
- * `receiptIcons`). A haggle card (#112) gets its GM line for GMs, and while it's open a Roll button
- * per allowed skill for the players who own its character (haggle.mjs `showsRollButtons`; not GMs, design TAgKK).
- */
+/** A trade receipt's icons, drawn into its slots on every client as it renders (trade-desk.mjs `receiptIcons`). */
 Hooks.on("renderChatMessageHTML", (message, html) => {
   const receipt = html?.querySelector?.(".message-content .mp-receipt");
   if (receipt?.querySelector(".mp-icon-slot")) receipt.innerHTML = receiptIcons(receipt.innerHTML);
-  const call = message.flags?.[MODULE]?.haggle;
-  const card = html?.querySelector?.(".message-content .mp-haggle-card");
-  if (!call || !card || !message.author?.isGM) return;
-  if (game.user.isGM) {
-    const line = call.state === "rolled" ? haggleText("GmRolled", call) : haggleText("GmCall", call);
-    card.insertAdjacentHTML("beforeend", `<p class="mp-haggle-gm" data-pen="GM row">${icon("eye-off", { "data-pen": "GM line icon" })}`
-      + `<span data-pen="Haggle GM line">${escapeHtml(line)}</span></p>`);
-  }
-  const actor = typeof call.actor === "string" ? fromUuidSync(call.actor, { strict: false }) : null;
-  // Past its end the buttons go; nothing sweeps the card itself, and a click still lapses it.
-  if (!showsRollButtons(call, game.time.worldTime, { isGM: game.user.isGM, owner: !!actor?.testUserPermission(game.user, "OWNER") })) return;
-  const buttons = allowedSkills(call).map(skill => {
-    card.insertAdjacentHTML("beforeend", `<button type="button" class="mp-haggle-roll" data-pen="Roll ${escapeHtml(skill)}">`
-      + `${icon("dices", { "data-pen": "Icon" })}<span data-pen="Label">${escapeHtml(haggleText("Roll", { skill: skillName(skill) }))}</span></button>`);
-    return [card.lastElementChild, skill];
-  });
-  const disable = disabled => buttons.forEach(([b]) => { b.disabled = disabled; });
-  for (const [button, skill] of buttons) button.addEventListener("click", async () => {
-    disable(true);
-    try {
-      const rolls = await actor.rollSkill({ skill });
-      const rollId = rolls?.[0]?.parent?.id;
-      if (!rollId) return;   // the roll dialog was closed
-      const answer = await requestHaggle({ roll: { messageId: message.id, rollId } });
-      if (answer?.status !== "rolled") ui.notifications.warn(haggleText(`Refusal.${answer?.reason ?? answer?.status ?? "unconfirmed"}`));
-    } finally {
-      // A settled card re-renders without its buttons; these are left enabled only for a retry.
-      disable(false);
-    }
-  });
 });
 
 /** "14 Mirtul · mid-morning" (design z5RBkd): the world's date and part of the day, as a receipt says when. None without a clock (#149). */
@@ -1382,24 +1347,86 @@ const settled = (job, what) => job.catch(err => { console.error(`${MODULE} | ${w
 
 const haggleText = (key, data) => game.i18n.localize(`MERCHANT_PRESETS.Haggle.${key}`, data);
 const haggleSide = side => haggleText(side === "buy" ? "SidePrice" : "SideOffer");
-const escapeHtml = text => foundry.utils.escapeHTML(text);
 /** A dnd5e skill's name ("Persuasion"): its config label, localized in case it's still a key. */
 const skillName = id => game.i18n.localize(CONFIG.DND5E.skills[id]?.label ?? id);
-/** A receipt's icon slot (trade-desk.mjs `receiptIcons` draws it in): a message's saved content can't hold an <svg>. */
-const iconSlot = (name, pen) => `<span class="mp-icon-slot" data-icon="${name}" data-pen="${pen}"></span>`;
+/** The haggle card's chat message type (#235): its call in `system`, drawn on every client from templates/haggle-card.hbs. */
+const HAGGLE_TYPE = `${MODULE}.haggle`;
+
 /**
- * A card's markup (design XAkJh): a trade receipt's head, the shop speaking, when (`call.when`,
- * none without a clock) and whispered, under the "Haggle" strip; then its lines as `[layer, text]`,
- * each named for its layer in the band 18 frames. It's a receipt to the stylesheet (`mp-receipt`).
+ * Register the haggle card's message type on dnd5e's `ChatMessageDataModel` (5.3.0 and later): each
+ * client draws the card from the call (haggle.mjs `haggleCardView`, design XAkJh), so a GM reads the
+ * GM line and the character's player its Roll buttons, and a change of state writes `system` only.
+ * Defined at init because the base class is the system's.
  */
-const haggleCardHtml = (call, ...lines) => `<div class="merchant-presets mp-receipt mp-haggle-card" data-pen="Haggle card">`
-  + `<div class="mp-receipt-speaker" data-pen="Speaker">`
-  + `<img class="mp-receipt-portrait" data-pen="Speaker img" src="${escapeHtml(call.shopImg ?? "")}" alt="" />`
-  + `<span class="mp-receipt-who" data-pen="Speaker text"><b data-pen="Speaker name">${escapeHtml(call.shopName)}</b>`
-  + (call.when ? `<span data-pen="Speaker time">${escapeHtml(call.when)}</span>` : "") + `</span>`
-  + `<span class="mp-receipt-vis" data-pen="Visibility">${iconSlot("eye-off", "Vis icon")}<span data-pen="Vis text">${escapeHtml(haggleText("Whisper"))}</span></span></div>`
-  + `<div class="mp-receipt-head" data-pen="Card header">${iconSlot("messages-square", "Kicker icon")}<b data-pen="Kicker">${escapeHtml(haggleText("Kicker"))}</b></div>`
-  + lines.map(([pen, text]) => `<p class="mp-haggle-${pen === "Lapsed" ? "lapsed" : "line"}" data-pen="${pen}">${escapeHtml(text)}</p>`).join("") + `</div>`;
+function registerHaggleMessage() {
+  const { ChatMessageDataModel } = dnd5e.dataModels.abstract;
+  class HaggleMessageData extends ChatMessageDataModel {
+    static metadata = Object.freeze({
+      ...ChatMessageDataModel.metadata,
+      actions: { ...ChatMessageDataModel.metadata.actions, rollHaggle: rollOnCard },
+      template: `modules/${MODULE}/templates/haggle-card.hbs`
+    });
+
+    static defineSchema() {
+      const { NumberField, StringField } = foundry.data.fields;
+      return {
+        shopUuid: new StringField(), shopName: new StringField(), shopImg: new StringField(), when: new StringField(),
+        actor: new StringField(), name: new StringField(),
+        side: new StringField({ choices: ["buy", "sell"], initial: "buy" }),
+        skill: new StringField({ nullable: true, initial: null }),
+        dc: new NumberField({ integer: true }), ends: new NumberField({ nullable: true, initial: null }),
+        state: new StringField({ choices: ["open", "lapsed", "rolled"], initial: "open" }),
+        // Once rolled: what the roll was, and the result's `MERCHANT_PRESETS.Haggle.Result.<result>` (haggle.mjs `haggleCard`).
+        total: new NumberField({ nullable: true, initial: null }), skillName: new StringField(),
+        result: new StringField(), percent: new NumberField({ nullable: true, initial: null })
+      };
+    }
+
+    async _prepareContext() {
+      const call = this.toObject();
+      const actor = typeof call.actor === "string" ? fromUuidSync(call.actor, { strict: false }) : null;
+      // Past its end the buttons go; nothing sweeps the card itself, and a click still lapses it.
+      const view = haggleCardView(call, game.time.worldTime, { isGM: game.user.isGM,
+        owner: !!actor?.testUserPermission(game.user, "OWNER"), fromGM: !!this.parent.author?.isGM });
+      const text = { "Haggle call": () => callText(call), "Lapsed": () => haggleText("Lapsed"), "Haggle result": () => rolledText(call) };
+      return {
+        shopImg: call.shopImg, shopName: call.shopName, when: call.when,
+        whisper: haggleText("Whisper"), kicker: haggleText("Kicker"),
+        lines: view.lines.map(pen => ({ pen, cls: pen === "Lapsed" ? "lapsed" : "line", text: text[pen]() })),
+        gm: view.gm ? haggleText(view.gm, call) : null,
+        rolls: view.rolls.map(skill => ({ skill, label: haggleText("Roll", { skill: skillName(skill) }) }))
+      };
+    }
+  }
+  CONFIG.ChatMessage.dataModels[HAGGLE_TYPE] = HaggleMessageData;
+}
+
+/**
+ * A Roll button on a haggle card (`metadata.actions.rollHaggle`, `this` the card's `system`): roll the
+ * skill through dnd5e on this client, then hand the roll's message to the desk (`rollHaggle`).
+ */
+async function rollOnCard(event, target) {
+  const message = this.parent;
+  const actor = fromUuidSync(this.actor, { strict: false });
+  const skill = target.dataset.skill;
+  if (!message.author?.isGM || !actor || !skill) return;
+  const buttons = [...target.closest(".mp-haggle-card").querySelectorAll(".mp-haggle-roll")];
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    const rolls = await actor.rollSkill({ skill });
+    const rollId = rolls?.[0]?.parent?.id;
+    if (!rollId) return;   // the roll dialog was closed
+    const answer = await requestHaggle({ roll: { messageId: message.id, rollId } });
+    if (answer?.status !== "rolled") ui.notifications.warn(haggleText(`Refusal.${answer?.reason ?? answer?.status ?? "unconfirmed"}`));
+  } finally {
+    // A settled card re-renders without its buttons; these are left enabled only for a retry.
+    buttons.forEach(b => { b.disabled = false; });
+  }
+}
+
+/** The rolled card's line (design `Haggle result`): the outcome, never the DC or the total. */
+const rolledText = call => haggleText("Rolled", { character: call.name, shop: call.shopName, side: haggleSide(call.side),
+  result: haggleText(`Result.${call.result}`, { percent: call.percent }) });
 /** The open card's line (design `Haggle call`), naming the skill only when the GM chose one. */
 const callText = ({ shopName, name, side, skill }) => skill
   ? haggleText("CallSkill", { shop: shopName, character: name, side: haggleSide(side), skillName: skillName(skill) })
@@ -1419,27 +1446,25 @@ async function callHaggle({ shopUuid, actorUuid, side, dc, skill } = {}, user) {
   }
 
   // A second call for the same character here lapses the first.
-  for (const old of game.messages.filter(m => m.author?.isGM && m.flags?.[MODULE]?.haggle?.state === "open"
-    && m.flags[MODULE].haggle.shopUuid === shopActor.uuid && m.flags[MODULE].haggle.actor === actor.uuid)) await lapseCard(old);
+  for (const old of game.messages.filter(m => m.type === HAGGLE_TYPE && m.author?.isGM && m.system.state === "open"
+    && m.system.shopUuid === shopActor.uuid && m.system.actor === actor.uuid)) await lapseCard(old);
 
   const ends = haggleEnds(shop.hours, worldTime, game.time.calendar.days, worldFollowsClock()).at;
   const call = { shopUuid: shopActor.uuid, shopName: shopActor.name, shopImg: shopActor.img ?? "", when: receiptWhen(worldTime),
     actor: actor.uuid, name: actor.name, side, skill, dc, ends, state: "open" };
   const owners = game.users.filter(u => !u.isGM && actor.testUserPermission(u, "OWNER")).map(u => u.id);
   const message = await ChatMessage.create({
+    type: HAGGLE_TYPE,
     speaker: ChatMessage.getSpeaker({ actor: shopActor }),
-    content: haggleCardHtml(call, ["Haggle call", callText(call)]),
     whisper: [...game.users.filter(u => u.isGM).map(u => u.id), ...owners],
-    flags: { [MODULE]: { haggle: call } }
+    system: call
   });
   return { status: "called", messageId: message.id };
 }
 
 /** Lapse an open card: it keeps its call line and says it lapsed (design `Lapsed`). */
 async function lapseCard(message) {
-  const call = message.flags[MODULE].haggle;
-  await message.update({ [`flags.${MODULE}.haggle.state`]: "lapsed",
-    content: haggleCardHtml(call, ["Haggle call", callText(call)], ["Lapsed", haggleText("Lapsed")]) });
+  await message.update({ "system.state": "lapsed" });
 }
 
 /**
@@ -1450,7 +1475,7 @@ async function rollHaggle({ messageId, rollId } = {}, user) {
   const card = typeof messageId === "string" ? game.messages.get(messageId) : null;
   // Only a GM (or its author) can write a message's flags, so only a GM's card is a call: a player
   // could post one of their own with any DC.
-  const call = card?.author?.isGM ? card.flags?.[MODULE]?.haggle : null;
+  const call = card?.type === HAGGLE_TYPE && card.author?.isGM ? card.system.toObject() : null;
   const actor = call ? await actorAt(call.actor) : null;
   const shopActor = call ? await actorAt(call.shopUuid) : null;
   const shop = isShopActor(shopActor) ? safeShopOf(shopActor) : null;
@@ -1481,13 +1506,7 @@ async function rollHaggle({ messageId, rollId } = {}, user) {
     await shopActor.update({ [`flags.${MODULE}.shop`]: _replace(next) });
   }
   const { key, percent } = haggleCard({ side: call.side, outcome: result.outcome });
-  await card.update({
-    [`flags.${MODULE}.haggle.state`]: "rolled",
-    [`flags.${MODULE}.haggle.total`]: total,
-    [`flags.${MODULE}.haggle.skillName`]: rolled.skillName,
-    content: haggleCardHtml(call, ["Haggle result", haggleText("Rolled", { character: call.name, shop: call.shopName, side: haggleSide(call.side),
-      result: haggleText(`Result.${key}`, { percent }) })])
-  });
+  await card.update({ "system.state": "rolled", "system.total": total, "system.skillName": rolled.skillName, "system.result": key, "system.percent": percent });
   return { status: "rolled", outcome: result.outcome };
 }
 
@@ -1945,6 +1964,7 @@ Hooks.on("preCreateItem", item => {
 });
 
 Hooks.once("init", () => {
+  registerHaggleMessage();
   (CONFIG.queries ??= {})[QUERY] = handleTradeQuery;
   CONFIG.queries[RESTOCK_QUERY] = handleRestockQuery;
   CONFIG.queries[SETUP_QUERY] = handleSetupQuery;
