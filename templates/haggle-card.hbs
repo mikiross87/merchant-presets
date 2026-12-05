@@ -1,0 +1,17 @@
+<div class="merchant-presets mp-receipt mp-haggle-card" data-pen="Haggle card">
+  <div class="mp-receipt-speaker" data-pen="Speaker">
+    <img class="mp-receipt-portrait" data-pen="Speaker img" src="{{shopImg}}" alt="" />
+    <span class="mp-receipt-who" data-pen="Speaker text"><b data-pen="Speaker name">{{shopName}}</b>{{#if when}}<span data-pen="Speaker time">{{when}}</span>{{/if}}</span>
+    <span class="mp-receipt-vis" data-pen="Visibility">{{mpIcon "eye-off" pen="Vis icon"}}<span data-pen="Vis text">{{whisper}}</span></span>
+  </div>
+  <div class="mp-receipt-head" data-pen="Card header">{{mpIcon "messages-square" pen="Kicker icon"}}<b data-pen="Kicker">{{kicker}}</b></div>
+  {{#each lines}}
+  <p class="mp-haggle-{{cls}}" data-pen="{{pen}}">{{text}}</p>
+  {{/each}}
+  {{#if gm}}
+  <p class="mp-haggle-gm" data-pen="GM row">{{mpIcon "eye-off" pen="GM line icon"}}<span data-pen="Haggle GM line">{{gm}}</span></p>
+  {{/if}}
+  {{#each rolls}}
+  <button type="button" class="mp-haggle-roll" data-action="rollHaggle" data-skill="{{skill}}" data-pen="Roll {{skill}}">{{mpIcon "dices" pen="Icon"}}<span data-pen="Label">{{label}}</span></button>
+  {{/each}}
+</div>

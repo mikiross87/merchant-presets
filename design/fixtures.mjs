@@ -489,7 +489,7 @@ const receipt = ({ kind, lines, chat, clock = "auto" }) => `async ({ theme }) =>
   ui.sidebar.expand();
   ui.sidebar.changeTab("chat", "primary");
   await new Promise(r => setTimeout(r, 800));
-  // A haggle card (#112) is drawn as a receipt too: not this frame's.
+  // A haggle card from before #235 is drawn as a receipt too (a typed one has no content): not this frame's.
   const message = game.messages.contents.filter(m => m.content.includes("mp-receipt") && !m.flags["merchant-presets"]?.haggle).at(-1);
   const li = document.querySelector('#sidebar [data-message-id="' + message.id + '"]');
   li.scrollIntoView({ block: "center" });
@@ -707,7 +707,7 @@ const haggleCard = step => `async ({ theme }) => {
   await game.settings.set("core", "uiConfig", cfg);
   const shop = game.actors.getName(${JSON.stringify(SHOP)});
   const aria = game.actors.getName("Aria");
-  const cards = () => game.messages.contents.filter(m => m.flags[MP]?.haggle?.actor === aria.uuid && m.flags[MP].haggle.shopUuid === shop.uuid);
+  const cards = () => game.messages.contents.filter(m => m.type === MP + ".haggle" && m.system.actor === aria.uuid && m.system.shopUuid === shop.uuid);
   const call = async skill => {
     ${withoutDeals}
     const answer = await game.modules.get(MP).api.callHaggle({ shopUuid: shop.uuid, actorUuid: aria.uuid, side: "buy", skill, dc: 14 });
@@ -738,12 +738,12 @@ const haggleCard = step => `async ({ theme }) => {
       CONFIG.Dice.randomUniform = random;
       Hooks.off("dnd5e.preRollSkillV2", quiet);
     }
-    if (game.messages.get(message.id).flags[MP].haggle.state !== "rolled") throw new Error("the fixture's roll wasn't settled");
+    if (game.messages.get(message.id).system.state !== "rolled") throw new Error("the fixture's roll wasn't settled");
     await call("dec");
   }
-  if (${JSON.stringify(step)} === "choice") message = cards().filter(m => m.flags[MP].haggle.state === "open" && !m.flags[MP].haggle.skill).at(-1);
-  if (${JSON.stringify(step)} === "chosen") message = cards().filter(m => m.flags[MP].haggle.state === "open" && m.flags[MP].haggle.skill === "dec").at(-1);
-  if (${JSON.stringify(step)} === "lapsed") message = cards().filter(m => m.flags[MP].haggle.state === "lapsed" && !m.flags[MP].haggle.skill).at(-1);
+  if (${JSON.stringify(step)} === "choice") message = cards().filter(m => m.system.state === "open" && !m.system.skill).at(-1);
+  if (${JSON.stringify(step)} === "chosen") message = cards().filter(m => m.system.state === "open" && m.system.skill === "dec").at(-1);
+  if (${JSON.stringify(step)} === "lapsed") message = cards().filter(m => m.system.state === "lapsed" && !m.system.skill).at(-1);
   if (!message) throw new Error("no haggle card for ${step}: run the band 18 card parts in order (open, choice, rolled, chosen, lapsed)");
   await new Promise(r => setTimeout(r, 800));
   const li = document.querySelector('#sidebar [data-message-id="' + message.id + '"]');

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { shopFrom } from "../scripts/schema.mjs";
 import {
   allowedSkills, callable, callLapsed, checkRollMessage, haggleAdjustment, haggleCard, haggleDeal, haggleEnds, haggleOutcome,
-  HAGGLE_SKILLS, playerOwned, resolveCall, rollable, showsRollButtons, validCall
+  haggleCardView, HAGGLE_SKILLS, playerOwned, resolveCall, rollable, showsRollButtons, validCall
 } from "../scripts/haggle.mjs";
 
 const CAL = { secondsPerMinute: 60, minutesPerHour: 60, hoursPerDay: 24 };
@@ -224,4 +224,35 @@ test("the card's public result names the side and outcome, never the DC", () => 
   assert.deepEqual(haggleCard({ side: "sell", outcome: "great" }), { key: "sell.great", percent: 20 });
   assert.deepEqual(haggleCard({ side: "buy", outcome: "fail" }), { key: "buy.fail", percent: null });
   assert.deepEqual(haggleCard({ side: "buy", outcome: "botch" }), { key: "buy.botch", percent: 10 });
+});
+
+/* ---------------------------------------------------------------- the card's view (#235) */
+
+test("a card's lines follow its state: the call, the call then Lapsed, or the result (design XAkJh)", () => {
+  const player = { isGM: false, owner: true, fromGM: true };
+  assert.deepEqual(haggleCardView(call(), at(2, 11), player).lines, ["Haggle call"]);
+  assert.deepEqual(haggleCardView(call({ state: "lapsed" }), at(2, 11), player).lines, ["Haggle call", "Lapsed"]);
+  assert.deepEqual(haggleCardView(call({ state: "rolled" }), at(2, 11), player).lines, ["Haggle result"]);
+});
+
+test("a GM reads the GM line, for a call or a roll, and never the Roll buttons (design TAgKK, kA5Xw)", () => {
+  const gm = { isGM: true, owner: true, fromGM: true };
+  assert.deepEqual(haggleCardView(call(), at(2, 11), gm), { lines: ["Haggle call"], gm: "GmCall", rolls: [] });
+  assert.equal(haggleCardView(call({ state: "lapsed" }), at(2, 11), gm).gm, "GmCall");
+  assert.equal(haggleCardView(call({ state: "rolled" }), at(2, 11), gm).gm, "GmRolled");
+});
+
+test("the character's player gets a Roll button per allowed skill while the call is rollable (design lC50W, b5cMp)", () => {
+  const player = { isGM: false, owner: true, fromGM: true };
+  assert.deepEqual(haggleCardView(call({ skill: null }), at(2, 11), player), { lines: ["Haggle call"], gm: null, rolls: HAGGLE_SKILLS });
+  assert.deepEqual(haggleCardView(call({ skill: "dec" }), at(2, 11), player).rolls, ["dec"]);
+  assert.deepEqual(haggleCardView(call(), at(2, 19, 1), player).rolls, []);
+  assert.deepEqual(haggleCardView(call(), at(2, 11), { isGM: false, owner: false, fromGM: true }).rolls, []);
+  assert.deepEqual(haggleCardView(call({ state: "lapsed" }), at(2, 11), player).rolls, []);
+});
+
+test("a card a player posted is no call: no Roll buttons and no GM line, whatever its DC (#235)", () => {
+  const forged = { fromGM: false };
+  assert.deepEqual(haggleCardView(call(), at(2, 11), { isGM: false, owner: true, ...forged }), { lines: ["Haggle call"], gm: null, rolls: [] });
+  assert.equal(haggleCardView(call(), at(2, 11), { isGM: true, owner: true, ...forged }).gm, null);
 });

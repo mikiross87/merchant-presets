@@ -4,13 +4,13 @@ import { nextCloseAt, secondsPerDay } from "./schedule.mjs";
 /**
  * Haggling (#112), kept free of Foundry so it runs under plain Node (tools/haggle.test.mjs).
  *
- * The GM calls for a haggle when the roleplay gets there: a chat card, whose flags hold the call,
+ * The GM calls for a haggle when the roleplay gets there: a chat card, whose `system` holds the call (#235),
  * lets the character's owner roll Persuasion, Deception or Intimidation (the GM's pick, or the
  * player's when the call names none) through dnd5e on their own client. The GM's claiming
  * tab reads the roll back from the chat message it made (`checkRollMessage`), never from a number
  * the socket carries, and turns the result into an ordinary #111 deal that ends when the shop
  * closes. Known limits: a player who forges a chat roll from the console can cheat this as they
- * can any dnd5e roll, and the call's DC sits in the card's flags; core sends every whisper to every
+ * can any dnd5e roll, and the call's DC sits in the card's `system`; core sends every whisper to every
  * client, so any player's console can read it, as it can the shopkeeper's passive Insight on the actor itself.
  *
  * Times are world seconds; the calendar is the world clock's own numbers, as in schedule.mjs.
@@ -121,7 +121,7 @@ export function rollable(call, worldTime) {
  * character, while the call is rollable. Never a GM, who sees the GM line instead (TAgKK); the desk
  * still takes a roll from any owner.
  *
- * @param {object} call  a card's `haggle` flag
+ * @param {object} call  a card's call (its `system`)
  * @param {number} worldTime
  * @param {{isGM: boolean, owner: boolean}} viewer
  */
@@ -129,7 +129,26 @@ export function showsRollButtons(call, worldTime, { isGM, owner }) {
   return !isGM && owner && rollable(call, worldTime);
 }
 
-/** Whether a call (a card's `haggle` flag) can no longer be rolled on: past `rollable`, or its character got a deal. */
+/**
+ * What a haggle card draws for one reader (#235, design XAkJh): its line layers by state (the
+ * call; the call then "Lapsed"; the result), the GM line's key for a GM (`GmRolled` once rolled,
+ * `GmCall` otherwise; TAgKK, kA5Xw), and the skills to offer Roll buttons for (`showsRollButtons`).
+ * Only a GM's card is a call (`fromGM`): a player could post one of their own with any DC, and
+ * theirs draws neither.
+ *
+ * @param {object} call  a card's call
+ * @param {number} worldTime
+ * @param {{isGM: boolean, owner: boolean, fromGM: boolean}} viewer  `fromGM`: the card's author is a GM
+ * @returns {{lines: string[], gm: "GmCall"|"GmRolled"|null, rolls: string[]}}
+ */
+export function haggleCardView(call, worldTime, viewer) {
+  const lines = call.state === "rolled" ? ["Haggle result"] : call.state === "lapsed" ? ["Haggle call", "Lapsed"] : ["Haggle call"];
+  if (!viewer.fromGM) return { lines, gm: null, rolls: [] };
+  const gm = viewer.isGM ? (call.state === "rolled" ? "GmRolled" : "GmCall") : null;
+  return { lines, gm, rolls: showsRollButtons(call, worldTime, viewer) ? allowedSkills(call) : [] };
+}
+
+/** Whether a call (a card's `system`) can no longer be rolled on: past `rollable`, or its character got a deal. */
 export function callLapsed(call, shop, worldTime) {
   return !rollable(call, worldTime) || !!activeDeal(shop, call.actor, worldTime);
 }

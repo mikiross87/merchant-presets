@@ -2145,7 +2145,7 @@
         "identifier": "crowbar"
       },
       "type": "loot",
-      "img": "icons/tools/hand/pickaxe-steel-white.webp",
+      "img": "icons/tools/hand/pry-bar-hook-steel.webp",
       "effects": [],
       "flags": {
         "item-piles": {
