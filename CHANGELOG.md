@@ -11,6 +11,18 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Added
+
+- Shops can stock from your own sources. Turn on *Shops stock from your
+  sources* and each restock adds a few items from the Item compendiums
+  ticked in dnd5e's Configure Sources to the shops that deal in them: a
+  homebrew sword at the smith, a potion at the alchemist. Untick SRD 5.2 and
+  a shop sells a ticked book's copy of each good instead, or stops selling
+  it if no book has one; untick Merchant Goods and the meals, lodging and
+  services leave. Settings → Restock shows the goods drawn, the packs they
+  came from and one quantity formula for them. Shops on their own stock
+  table, or set to top up, are left as they are. Off by default (#251).
+
 ### Changed
 
 - A haggle card is now a dnd5e chat card of its own, drawn on each
