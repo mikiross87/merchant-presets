@@ -34,7 +34,18 @@ const SHOP_KINDS = {
   "Tinkering Store": "tinkering-store",
 };
 
-export const isMagic = entry => (entry.system?.properties ?? []).includes("mgc");
+/**
+ * An item's properties as a list, whatever shape its pack keeps them in: an array or a set as
+ * dnd5e 3.0 and later index them, an object of flags (`{mgc: true}`) before that; anything else is none.
+ */
+export function propertiesOf(entry) {
+  const properties = entry.system?.properties;
+  if (Array.isArray(properties) || properties instanceof Set) return [...properties];
+  if (properties && typeof properties === "object") return Object.keys(properties).filter(key => properties[key]);
+  return [];
+}
+
+export const isMagic = entry => propertiesOf(entry).includes("mgc");
 
 /**
  * The shop that sells an item, from its index entry, or null when no row of #251's table matches.
@@ -221,7 +232,8 @@ export function sampleSources(candidates, { tier, clock, seed, formula }) {
  * What one line of a shop's curated stock table becomes under Configure Sources: kept when its pack
  * is ticked (or is not a compendium at all), else the same item reprinted in a ticked pack (same
  * document id and type, then the same identifier and type, first pack by collection id), else
- * dropped. A line whose document is missing from a ticked pack is left `as-is` for the runtime.
+ * dropped. Only the system's lines are reprinted: an unticked line of ours (or another module's)
+ * is dropped, though many of our goods carry an SRD identifier (a Breastplate +1 is a breastplate). A line whose document is missing from a ticked pack is left `as-is` for the runtime.
  *
  * @param {string} uuid  the line's `documentUuid`
  * @param {{type: string, identifier: string}} original  the line's own item, read from its document
@@ -234,6 +246,7 @@ export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
   if (!match) return { status: "as-is", uuid };
   const [, pack, id] = match;
   if (ticked(pack)) return { status: "as-is", uuid };
+  if (!pack.startsWith("dnd5e.")) return { status: "dropped", pack };
   const others = [...indexes].filter(([collection]) => collection !== pack).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const find = test => {
     for (const [, entries] of others) {

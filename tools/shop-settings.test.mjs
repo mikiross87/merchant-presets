@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SHOP_DEFAULTS, shopFrom, validateShop } from "../scripts/schema.mjs";
-import { applyChange, dealFields, descriptionText, dealReading, everyChoice, hoursSamples, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, sourcesRow, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
+import { applyChange, dealFields, descriptionText, dealReading, everyChoice, hoursSamples, onPresetTable, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, sourcesRow, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
 
 const WORLD = { sellsAt: 1, buysAt: 0.5 };
 const shop = (over = {}) => shopFrom({ version: 1, ...over });
@@ -226,11 +226,27 @@ test("the sourced goods row carries the formula, the count and the packs, and hi
   const restock = { sources: "1d4" };
   const sourced = { count: 12, packs: ["Homebrew Armoury", "Homebrew Trinkets"], dropped: ["bell"] };
   const base = { restock, sourced, settingOn: true, preset: true };
-  assert.deepEqual(sourcesRow(base), { value: "1d4", count: 12, packs: ["Homebrew Armoury", "Homebrew Trinkets"] });
+  assert.deepEqual(sourcesRow(base), { value: "1d4", count: 12, packs: ["Homebrew Armoury", "Homebrew Trinkets"], field: true });
   assert.equal(sourcesRow({ ...base, settingOn: false }), null);
   assert.equal(sourcesRow({ ...base, preset: false }), null);
-  assert.deepEqual(sourcesRow({ ...base, restock: {}, sourced: undefined }), { value: "", count: 0, packs: [] }, "before the first restock");
+  assert.deepEqual(sourcesRow({ ...base, restock: {}, sourced: undefined }), { value: "", count: 0, packs: [], field: true }, "before the first restock");
   assert.deepEqual(sourcesRow({ ...base, restock: { sources: null } }), sourcesRow({ ...base, restock: {} }), "null is the same as absent");
+});
+
+test("the magic clock's sources row has no formula field: a magic find is always one copy (#251 review)", () => {
+  const row = sourcesRow({ restock: {}, sourced: { count: 1, packs: ["Homebrew Wonders"] }, settingOn: true, preset: true, clock: "magic" });
+  assert.deepEqual(row, { value: "", count: 1, packs: ["Homebrew Wonders"], field: false });
+});
+
+test("a clock is on its preset's table while the table is the preset's, whatever formulas changed (#251 review)", () => {
+  const preset = { restock: preset190.restock };
+  assert.equal(onPresetTable(preset190.restock, preset, "restock"), true);
+  assert.equal(onPresetTable({ ...preset190.restock, quantities: { r1: "9" }, default: "2" }, preset, "restock"), true, "an edited formula keeps it");
+  assert.equal(onPresetTable({ ...preset190.restock, table: "RollTable.mine" }, preset, "restock"), false, "a GM's own table");
+  assert.equal(onPresetTable({ table: preset190.restock.table }, preset, "magic"), false, "the preset has no magic clock");
+  assert.equal(onPresetTable({ table: "Compendium.merchant-presets.stock.RollTable.abc" }, null, "restock"), true, "no preset: our stock pack's table");
+  assert.equal(onPresetTable({ table: "RollTable.mine" }, null, "restock"), false);
+  assert.equal(onPresetTable({ table: null }, null, "restock"), false);
 });
 
 test("the quantity rows mark the lines a restock dropped (#251)", () => {

@@ -16,7 +16,7 @@
 import { effectiveRates, itemPriceCp, payExact, totalCp } from "./pricing.mjs";
 import { mealsFeed, NUTRITION_MODULE } from "./nutrition.mjs";
 import { SHOP_DEFAULTS, STOCK_DEFAULTS, shopFrom, validateShop } from "./schema.mjs";
-import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, everyChoice, hoursSamples, openMinutes, percentOf, quantityRows, sourcesRow, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
+import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, everyChoice, hoursSamples, onPresetTable, openMinutes, percentOf, quantityRows, sourcesRow, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
 import { TIERS, tierOf } from "./shop.mjs";
 import { worldTerms } from "./trade-desk.mjs";
 import { activeDeal } from "./deals.mjs";
@@ -1969,8 +1969,8 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const lines = table ? [...(table.results ?? [])].filter(isItemLine).map(r => ({ id: r.id ?? r._id, name: r.name || r.text || r.description || "" })) : [];
     // From your sources (#251, band 24): only on a reroll clock still on its preset's table, as the restock treats it.
     const sourced = actor.flags?.[MODULE]?.sourced?.[clock];
-    const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"),
-      preset: config.mode === "reroll" && (preset ? tableIsPreset(config, clockOf(preset, clock)) : !!config.table?.startsWith(`Compendium.${MODULE}.stock.`)) });
+    const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"), clock,
+      preset: config.mode === "reroll" && onPresetTable(config, preset, clock) });
     const { chip, formula } = everyChoice(config);
     // As the schedule's pills name it ("7 days"): the preset line (design aaJcp).
     // A dice formula in days too: "3d6+14 days" (#234, design wtrSi).

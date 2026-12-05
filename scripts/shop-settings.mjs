@@ -170,7 +170,8 @@ const CHANGES = {
   defaultQuantity(restock, { formula }) {
     restock.default = String(formula ?? "").trim() || null;
   },
-  // The one formula every good drawn from the ticked sources rolls (#251); blank is 1 again.
+  // The one formula every good drawn from the ticked sources rolls (#251); blank rolls each good's
+  // own price band again.
   sourcesQuantity(restock, { formula }) {
     restock.sources = String(formula ?? "").trim() || null;
   },
@@ -350,6 +351,22 @@ export function tableIsPreset(restock, presetRestock) {
 }
 
 /**
+ * Whether a clock still rolls its preset's stock table (#251), which is what has its restocks take
+ * from the GM's sources: only the table counts, so an edited formula or New lines keeps it, and a
+ * table of the GM's own is theirs to curate. With no preset to compare, a table from our stock pack
+ * is the preset's.
+ *
+ * @param {{table: string|null}} config  the clock's config
+ * @param {object|null} preset  the preset merchant's shop config, null when none is findable
+ * @param {"restock"|"magic"} clock
+ * @returns {boolean}
+ */
+export function onPresetTable(config, preset, clock) {
+  if (!preset) return !!config.table?.startsWith("Compendium.merchant-presets.stock.");
+  return !!config.table && config.table === clockOf(preset, clock)?.table;
+}
+
+/**
  * The quantity list's rows (design HKGIx): each stock table line with its own formula, blank if
  * it has none, and the New lines formula it then rolls as the placeholder.
  *
@@ -369,14 +386,15 @@ export function quantityRows(lines, restock, dropped = new Set()) {
  * The Restock section's From your sources row (#251, design band 24): the one formula the sourced
  * goods roll, how many this restock drew and the packs that feed the shop. Null when the world
  * doesn't stock from sources or the shop's table is its own (a GM's table is theirs to curate).
+ * The magic clock's row has no formula `field`: a magic find is always one copy.
  *
- * @param {{restock: {sources?: string|null}, sourced?: {count: number, packs: string[]}, settingOn: boolean, preset: boolean}} args
+ * @param {{restock: {sources?: string|null}, sourced?: {count: number, packs: string[]}, settingOn: boolean, preset: boolean, clock?: "restock"|"magic"}} args
  *   `sourced` is what the last restock wrote, undefined before the first one.
- * @returns {{value: string, count: number, packs: string[]}|null}
+ * @returns {{value: string, count: number, packs: string[], field: boolean}|null}
  */
-export function sourcesRow({ restock, sourced, settingOn, preset }) {
+export function sourcesRow({ restock, sourced, settingOn, preset, clock = "restock" }) {
   if (!settingOn || !preset) return null;
-  return { value: restock.sources ?? "", count: sourced?.count ?? 0, packs: sourced?.packs ?? [] };
+  return { value: restock.sources ?? "", count: sourced?.count ?? 0, packs: sourced?.packs ?? [], field: clock !== "magic" };
 }
 
 /** A time of day as minutes past midnight on `calendar`'s clock. */

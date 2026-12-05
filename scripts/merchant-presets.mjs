@@ -21,8 +21,8 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
-import { excluded, isMagic, planSourcesDefault, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
-import { tableIsPreset } from "./shop-settings.mjs";
+import { excluded, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
+import { onPresetTable } from "./shop-settings.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import {
   adoptDrawn, clockOf, dropsNewMark, dueRestock, initialSchedule, intervalOf, isOpen, isItemLine, lineMemory, openSecondsPerDay, openSpansByDay, planRestock,
@@ -338,8 +338,9 @@ async function readSources() {
     let index;
     try { index = await pack.getIndex({ fields: SOURCE_FIELDS }); }
     catch (err) { console.warn(`${MODULE} | could not read the index of ${collection}; its goods are left out`, err); continue; }
-    // dnd5e's index may hand `system.properties` back as an array or a set: `isMagic` wants an array.
-    const entries = [...index].map(e => ({ ...e, system: { ...e.system, properties: [...(e.system?.properties ?? [])] } }));
+    // dnd5e's index may hand `system.properties` back as an array or a set, and a pack made before
+    // dnd5e 3.0 as an object of flags: each becomes an array, so one old pack never stops a restock.
+    const entries = [...index].map(e => ({ ...e, system: { ...e.system, properties: propertiesOf(e) } }));
     packs.set(collection, { label: pack.metadata?.label ?? collection, entries });
   }
   const srd = game.packs.get("dnd5e.equipment24");
@@ -349,22 +350,28 @@ async function readSources() {
 }
 
 /**
- * What a restock of `actor`'s `clock` takes from the sources, or null when it takes nothing: the
- * setting off, a top-up clock (it never takes goods away, so sourced ones would pile up), a table
- * that isn't a shop's, or one that isn't still its preset's (a GM's own, or one with an edited
- * quantity). The preset is the merchant the shop was made from (shop-sheet.mjs
- * `#preset`); with none findable, a table from our stock pack is the preset's.
+ * Whether `actor`'s `clock` takes part in stocking from the sources, the setting aside: a reroll
+ * clock (a top-up one never takes goods away, so sourced ones would pile up) on a shop's table
+ * that is still its preset's, whatever formulas the GM edited (`onPresetTable`; a GM's own table
+ * is theirs to curate). The preset is the merchant the shop was made from (shop-sheet.mjs
+ * `#preset`). Returns the shop kind its table names, or null.
  */
-async function sourcesFor(actor, shop, clock, config, table, seed) {
-  if (!game.settings.get(MODULE, "stockFromSources") || config.mode !== "reroll") return null;
+async function sourcingKind(actor, shop, clock, config, table) {
+  if (config.mode !== "reroll") return null;
   const kind = shopKindOfTable(table.name ?? "");
   if (!kind) return null;
   const uuid = shop.source ?? actor._stats?.compendiumSource;
   const merchant = uuid ? await Promise.resolve(fromUuid(uuid)).catch(() => null) : null;
   const raw = merchant?.flags?.[MODULE]?.shop;
   const preset = raw && validateShop(raw).ok ? shopFrom(raw) : null;
-  const isPresetTable = preset ? tableIsPreset(config, clockOf(preset, clock)) : config.table.startsWith(`Compendium.${MODULE}.stock.`);
-  if (!isPresetTable) return null;
+  return onPresetTable(config, preset, clock) ? kind : null;
+}
+
+/** What a restock of `actor`'s `clock` takes from the sources, or null when it takes nothing (the setting off, or see `sourcingKind`). */
+async function sourcesFor(actor, shop, clock, config, table, seed) {
+  if (!game.settings.get(MODULE, "stockFromSources")) return null;
+  const kind = await sourcingKind(actor, shop, clock, config, table);
+  if (!kind) return null;
   return { kind, clock, tier: shop.tier, seed, index: await sourceIndex() };
 }
 
@@ -560,8 +567,9 @@ function restock(actor, options = {}) {
  * Turning *Shops stock from your sources* on offers to restock every shop now (#251): a shop
  * dropped from the pack carries its shipped SRD copies until its first restock. `onChange` runs on
  * every client, so only the GM who flipped it is asked (`userId` is the writer); it fires only on
- * a real change, so `value` true is off to on. Each clock of each shop restocks in turn, as
- * "Restock now" does, on the claiming tab's trade queue.
+ * a real change, so `value` true is off to on. Each clock that takes part (`sourcingKind`)
+ * restocks in turn, as "Restock now" does, on the claiming tab's trade queue; the others are left
+ * as they are.
  *
  * @param {boolean} value  the setting's new value
  * @param {string} userId  the user who changed it
@@ -578,6 +586,9 @@ async function offerSourcesRestock(value, userId) {
     const shop = safeShopOf(actor);
     if (!shop) continue;
     for (const clock of clocksOf(shop)) {
+      const config = clockOf(shop, clock);
+      const table = config?.table ? await Promise.resolve(fromUuid(config.table)).catch(() => null) : null;
+      if (!table || !await sourcingKind(actor, shop, clock, config, table)) continue;
       await requestRestock(actor, { clock }).catch(err => console.error(`${MODULE} | restock of "${actor.name}" failed`, err));
     }
   }

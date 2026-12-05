@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, excluded, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
+import { bandFormula, excluded, isMagic, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -266,6 +266,26 @@ test("a line is never reprinted into the pack it came from", () => {
 test("a line with nothing ticked to follow it is dropped with its pack", () => {
   const uuid = line("merchant-presets.goods", "abc");
   assert.deepEqual(resolveLine(uuid, own, boxes([])), { status: "dropped", pack: "merchant-presets.goods" });
+});
+
+test("only the system's lines are reprinted: an unticked line of ours, or any other module's, is dropped (#251 review)", () => {
+  const breastplate = { type: "equipment", identifier: "breastplate" };
+  const ctx = boxes(["hb.armoury"], ["hb.armoury", [{ id: "hb1", type: "equipment", identifier: "breastplate", uuid: line("hb.armoury", "hb1") }]]);
+  assert.deepEqual(resolveLine(line("merchant-presets.goods", "abc"), breastplate, ctx), { status: "dropped", pack: "merchant-presets.goods" });
+  assert.deepEqual(resolveLine(line("other-module.book", "abc"), breastplate, ctx), { status: "dropped", pack: "other-module.book" });
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), breastplate, ctx), { status: "reprint", uuid: line("hb.armoury", "hb1") });
+});
+
+test("isMagic reads properties as an array, a set or an object of flags, and never throws (#251 review)", () => {
+  const of = properties => isMagic({ system: { properties } });
+  assert.equal(of(["mgc"]), true);
+  assert.equal(of(new Set(["mgc"])), true);
+  assert.equal(of({ mgc: true, fin: false }), true);
+  assert.equal(of({ mgc: false }), false);
+  assert.equal(of(undefined), false);
+  assert.equal(of(null), false);
+  assert.equal(of("mgc"), false);
+  assert.equal(of(7), false);
 });
 
 test("the setting is on in a new world and off where shops already trade, once (#251)", () => {

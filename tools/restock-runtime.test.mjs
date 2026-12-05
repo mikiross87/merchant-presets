@@ -808,7 +808,7 @@ test("a preset shop's restock draws its sourced goods whole and stamped; unticki
   assert.deepEqual(sourced(shop).restock, { count: 0, packs: [], dropped: [] });
 });
 
-test("a GM's own table, and a preset table with an edited quantity, get no sourced goods (#251)", async () => {
+test("a GM's own table gets no sourced goods (#251)", async () => {
   {
     const { shop, restock } = await setUpSources(undefined, { before(world, shop) {
       const config = shop.flags["merchant-presets"].shop.restock;
@@ -821,17 +821,17 @@ test("a GM's own table, and a preset table with an edited quantity, get no sourc
     assert.equal(byName(shop, "Moonsteel Longsword").length, 0);
     assert.equal(sourced(shop), undefined);
   }
-  {
-    const { shop, restock } = await setUpSources(undefined, { before(_world, shop) {
-      const config = shop.flags["merchant-presets"].shop.restock;
-      config.quantities = { ...config.quantities, [Object.keys(config.quantities)[0]]: "9" };
-    } });
-    globalThis.game.time.worldTime = 500;
-    await restock();
-    assert.equal(sourced(shop), undefined);
-    assert.equal(shop.flags["merchant-presets"].lastRestockAt, 500, "restocked");
-    assert.equal(byName(shop, "Moonsteel Longsword").length, 0);
-  }
+});
+
+test("a preset table with an edited quantity or New lines still stocks from the sources: the table is what counts (#251 review)", async () => {
+  const { shop, restock } = await setUpSources(undefined, { before(_world, shop) {
+    const config = shop.flags["merchant-presets"].shop.restock;
+    config.quantities = { ...config.quantities, [Object.keys(config.quantities)[0]]: "9" };
+    config.default = "2";
+  } });
+  await restock();
+  assert.equal(byName(shop, "Moonsteel Longsword").length, 1);
+  assert.deepEqual(sourced(shop).restock, { count: 2, packs: ["Homebrew Armoury"], dropped: [] });
 });
 
 test("unticking the SRD sells a ticked book's reprint in place of a line, and drops the lines nobody reprints (#251)", async () => {
@@ -859,6 +859,50 @@ test("unticking Merchant Goods drops the meals, lodging and services (#251)", as
   const shelf = shop.flags["merchant-presets"].shelf;
   assert.deepEqual(shop.items.filter(i => i.flags?.["merchant-presets"]?.drawn === shelf).map(i => i.name), ["Water (Pint)"],
     "the everyday shelf keeps only its SRD line");
+});
+
+test("unticking Merchant Goods drops our magic breastplates though a ticked pack has a breastplate: ours are never reprinted (#251 review)", async () => {
+  const HB_BREASTPLATE = `Compendium.${ARMOURY}.Item.hbBreastplate001`;
+  const { world, shop, restock, configure } = await setUpSources("Armourer_Blacksmiths_Town_", { before(world, shop) {
+    // As the goods pack ships them: our magic breastplates carry the SRD's `breastplate` identifier.
+    const magic = world.compendium.get(shop.flags["merchant-presets"].shop.magic.table);
+    for (const result of magic.results.filter(r => r.documentUuid.startsWith("Compendium.merchant-presets.goods.") && /Breastplate/.test(r.name))) {
+      const doc = world.compendium.get(result.documentUuid);
+      doc.type = "equipment";
+      doc.system.identifier = "breastplate";
+    }
+    globalThis.game.packs.get(ARMOURY).getIndex = async ({ fields } = {}) => {
+      world.calls.getIndex.push({ collection: ARMOURY, fields });
+      return [...armouryDocs(), { _id: "hbBreastplate001", name: "Homebrew Breastplate", type: "equipment",
+        system: { type: { value: "medium" }, price: { value: 400, denomination: "gp" }, rarity: "", properties: [], identifier: "breastplate", quantity: 1 } }]
+        .map(d => ({ ...d, uuid: `Compendium.${ARMOURY}.Item.${d._id}` }));
+    };
+    world.compendium.set(HB_BREASTPLATE, { name: "Homebrew Breastplate", type: "equipment", uuid: HB_BREASTPLATE, system: { identifier: "breastplate" },
+      toObject: () => ({ name: "Homebrew Breastplate", type: "equipment", img: "x.webp", system: { identifier: "breastplate", quantity: 1 }, flags: {} }) });
+  } });
+  const magic = world.compendium.get(shop.flags["merchant-presets"].shop.magic.table);
+  const ours = magic.results.filter(r => /Breastplate/.test(r.name) && r.documentUuid.startsWith("Compendium.merchant-presets.goods."));
+  assert.equal(ours.length, 2, "Adamantine and Mithral Breastplate");
+  await configure({ "merchant-presets.goods": false });
+  await restock("magic");
+  const magicShelf = `${shop.flags["merchant-presets"].shelf}/magic`;
+  const onMagic = shop.items.filter(i => i.flags?.["merchant-presets"]?.drawn === magicShelf);
+  assert.ok(!onMagic.some(i => i._stats?.compendiumSource === HB_BREASTPLATE), "nothing reprinted onto the magic shelf");
+  assert.ok(!onMagic.some(i => /Breastplate/.test(i.name)), "our breastplates are gone");
+  for (const r of ours) assert.ok(sourced(shop).magic.dropped.includes(r.id ?? r._id), `${r.name} is dropped`);
+});
+
+test("a source pack that keeps properties as an object of flags still stocks the shop (#251 review)", async () => {
+  const { shop, restock } = await setUpSources(undefined, { before() {
+    const pack = globalThis.game.packs.get(ARMOURY);
+    const read = pack.getIndex;
+    pack.getIndex = async options => (await read(options)).map(e => ({ ...e,
+      system: { ...e.system, properties: Object.fromEntries((e.system.properties ?? []).map(p => [p, true])) } }));
+  } });
+  await restock();
+  assert.equal(byName(shop, "Moonsteel Longsword").length, 1);
+  assert.equal(byName(shop, "Kite Shield").length, 1);
+  assert.equal(byName(shop, "Shield of Warding").length, 0, "still magic, read from {mgc: true}");
 });
 
 test("a shop whose every line is dropped empties, and the GM is warned once a session with its name (#251)", async () => {
@@ -959,6 +1003,24 @@ test("turning the setting on asks the GM once, and Yes restocks every clock of e
   assert.match(world.calls.confirms[0].content, /MERCHANT_PRESETS\.Sources\.RestockNow/);
   const clocks = actor => (actor.flags["merchant-presets"].shop.magic ? ["restock", "magic"] : ["restock"]).map(c => `${actor.uuid}:${c}`);
   assert.deepEqual(seen, [...clocks(shop), ...clocks(second)]);
+});
+
+test("Yes restocks only the clocks that stock from the sources: not a top-up one, nor one on a GM's own table (#251 review)", async () => {
+  const { world, shop } = await setUpSources("Armourer_Blacksmiths_Village_", { on: false });
+  const topup = world.merchant("Fletcher_Woodworker_Village_");
+  topup.flags["merchant-presets"].shop.restock.mode = "topup";
+  delete topup.flags["merchant-presets"].shop.magic;
+  const own = world.merchant("General_Store_Village_");
+  const config = own.flags["merchant-presets"].shop.restock;
+  world.tables.push({ ...world.compendium.get(config.table), name: "My Shop", uuid: "RollTable.gmsOwnShop00001" });
+  config.table = "RollTable.gmsOwnShop00001";
+  delete own.flags["merchant-presets"].shop.magic;
+  world.actors.push(topup, own);
+  const seen = spyRestocks();
+  world.calls.confirmAnswer = true;
+  await toggled(world, true);
+  const clocks = (shop.flags["merchant-presets"].shop.magic ? ["restock", "magic"] : ["restock"]).map(c => `${shop.uuid}:${c}`);
+  assert.deepEqual(seen, clocks);
 });
 
 test("No leaves every shop alone (#251)", async () => {
