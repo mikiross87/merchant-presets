@@ -364,31 +364,33 @@ day of the year.
 
 ### Stock from your sources
 
-On in new worlds; a world whose shops were already trading keeps it off until you
-turn it on. With *Shops stock from your sources* on, the shops follow
-the boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
+On in new worlds; a world whose shops were already trading keeps it off until
+you turn it on. With *Shops stock from your sources* on, the shops follow the
+boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
 
 - **Ticked Item compendiums add to the shelves.** Each restock draws a few
   items from them for the shops that deal in that kind of item: weapons and
   heavier armour at the smith, ranged weapons and ammunition at the fletcher,
   potions at the alchemist, poisons at the fence, scrolls, wands and magic
   wondrous items at the arcane store, gems and rings at the jeweler, and so on,
-  with gear, containers and trinkets at the general store. A Village draws 2,
-  a Town 4 and a City 6 at each restock, and magic items follow the same odds
-  and size limits as the shipped ones (common anywhere, uncommon in towns and
-  cities, rare in cities only). Items that duplicate an SRD item, cost nothing,
-  or are rarer than the settlement sells are left out.
+  with gear, containers and trinkets at the general store. A Village draws up
+  to 2 everyday goods, a Town up to 4 and a City up to 6 at each restock, and
+  magic items up to 1, 2 and 3, at the same odds as the shipped ones (common
+  anywhere, uncommon in towns and cities, rare in cities only). Items that
+  duplicate an SRD item, cost nothing, or are rarer than the settlement sells
+  are left out.
 - **The shops' own lines follow the boxes too.** Untick SRD 5.2 and a shop
   sells a ticked book's copy of each good instead, or stops selling it while no
   ticked book has one. Untick *Merchant Goods* and the meals, lodging, services
   and spell components leave the shelves.
 - **Untick a source and its goods leave at the next restock.** Goods players
   bought, and goods you added by hand, stay.
-- **Only shops still on their own stock table and set to re-roll** take part.
-  A shop with a table of your own, or one set to top up, is left as it is.
+- **Only shops still on the stock table they came with and set to re-roll**
+  take part, whatever quantities you changed. A shop on a stock table of your
+  own, or one set to top up, is left as it is.
 
-Turning the setting on offers to restock every shop at once, so the new goods
-show up now rather than at each shop's next restock. A shop left with nothing
+Turning the setting on offers to restock the shops that take part at once, so
+the new goods show up now rather than at each shop's next restock. A shop left with nothing
 to sell, because every line's source is unticked, gets a warning naming it.
 
 Merchant Presets reads these compendiums at runtime, in your world. It ships
