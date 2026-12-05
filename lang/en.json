@@ -545,6 +545,13 @@
         "invalid-call": "That haggle can't be called: pick a character without a deal here, a side this shop trades on, and a DC from 1 to 40.",
         "no-permission": "Your role doesn't have permission to query users, which haggling needs. Ask the GM to grant it in Configure Permissions."
       }
+    },
+    "Sources": {
+      "Setting": {
+        "Name": "Shops stock from your sources",
+        "Hint": "Shops also sell items from the Item compendiums ticked in dnd5e's Configure Sources: each restock adds a few to the shops that deal in them. Untick SRD 5.2 and a shop sells a ticked book's copy of each good instead, or stops selling it if no book has one. Untick Merchant Goods and the meals, lodging and services leave the shelves. A shop with your own stock table is left alone, and goods players bought or you added by hand stay. Off by default."
+      },
+      "EmptyShop": "{shop} has nothing left to stock: every line comes from a source that's unticked. Tick one in Configure Sources to fill it again."
     }
   }
 }

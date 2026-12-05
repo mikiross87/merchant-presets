@@ -682,3 +682,207 @@ test("a shop given a magic clock after its shelf was adopted moves its magic goo
   await globalThis.game.modules.get("merchant-presets").api.requestRestock(shop, { clock: "magic" });
   assert.ok(MAGIC_LINES.every(n => byName(shop, n).length <= 1), "no second copy beside the first");
 });
+
+/* ------------------------------------------------- stock from your sources (#251) */
+
+const SOURCES = "dnd5e.packSourceConfiguration";
+const ARMOURY = "hb.armoury";
+const TRINKETS = "hb.trinkets";
+const HB_SWORD = `Compendium.${ARMOURY}.Item.hbLongsword00001`;
+const HB_ARROWS = `Compendium.${ARMOURY}.Item.hbArrows0000001`;
+const SRD_ARROWS = "Compendium.dnd5e.equipment24.Item.phbamoArrows0000";
+const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** A homebrew armoury: two goods the Armourer sells, a common magic shield, and a reprint of the SRD's Arrows. */
+const armouryDocs = () => [
+  { _id: "hbLongsword00001", name: "Moonsteel Longsword", type: "weapon", img: "moon.webp", flags: { hb: { forged: "moon" } },
+    system: { type: { value: "martialM" }, price: { value: 15, denomination: "gp" }, rarity: "", properties: [], identifier: "moonsteel-longsword", quantity: 1,
+      description: { value: "<p>Cold to the touch.</p>" } } },
+  { _id: "hbKiteShield0001", name: "Kite Shield", type: "equipment",
+    system: { type: { value: "shield" }, price: { value: 12, denomination: "gp" }, rarity: "", properties: [], identifier: "kite-shield", quantity: 1 } },
+  { _id: "hbWardShield0001", name: "Shield of Warding", type: "equipment",
+    system: { type: { value: "shield" }, price: { value: 90, denomination: "gp" }, rarity: "common", properties: ["mgc"], identifier: "shield-of-warding", quantity: 1 } },
+  { _id: "hbArrows0000001", name: "Arrows", type: "consumable",
+    system: { type: { value: "ammo" }, price: { value: 1, denomination: "gp" }, rarity: "", properties: [], identifier: "arrows", quantity: 20 } }
+];
+const trinketDocs = () => [
+  { _id: "hbWhistle000001", name: "Brass Whistle", type: "loot",
+    system: { type: { value: "trinket" }, price: { value: 2, denomination: "sp" }, rarity: "", properties: [], identifier: "brass-whistle", quantity: 1 } }
+];
+
+/**
+ * A shop fresh from the pack with the setting on: its table lines served by the compendium (each with
+ * its type and identifier), the merchant it came from findable (its preset), the SRD equipment pack
+ * indexed, and the homebrew packs `hb.armoury` and `hb.trinkets`.
+ */
+async function setUpSources(prefix = "Armourer_Blacksmiths_Village_", { on = true, sources = {}, before } = {}) {
+  const world = createWorld();
+  world.settings.stockFromSources = on;
+  world.settings[SOURCES] = sources;
+  const shop = world.merchant(prefix);
+  const presetUuid = `Compendium.merchant-presets.merchants.Actor.${shop._id}`;
+  world.compendium.set(presetUuid, { uuid: presetUuid, ...source("merchants", prefix) });
+  shop._stats = { ...shop._stats, compendiumSource: presetUuid };
+  world.actors.push(shop);
+  const srd = [];
+  const config = shop.flags["merchant-presets"].shop;
+  for (const uuid of [config.restock.table, config.magic?.table].filter(Boolean)) {
+    for (const result of world.compendium.get(uuid).results) {
+      const onShelf = shop.items.find(i => i.name === result.name);
+      const name = result.name;
+      const type = onShelf?.type ?? "loot";
+      const system = { identifier: slug(name), quantity: 1, price: structuredClone(onShelf?.system.price ?? { value: 1, denomination: "gp" }) };
+      world.compendium.set(result.documentUuid, { name, type, system, uuid: result.documentUuid,
+        toObject: () => ({ name, type, img: "x.webp", system: structuredClone(system), flags: {} }) });
+      if (result.documentUuid.startsWith("Compendium.dnd5e.equipment24.")) srd.push({ _id: result.documentUuid.split(".").at(-1), name, type, system });
+    }
+  }
+  srd.push({ _id: "phbamoArrows0000", name: "Arrows", type: "consumable", system: { identifier: "arrows", quantity: 20 } });
+  world.addPack("dnd5e.equipment24", { packageName: "dnd5e", label: "Equipment (SRD)", docs: srd.filter((d, i) => srd.findIndex(e => e._id === d._id) === i) });
+  // The SRD's Arrows as the Fletcher's line serves them: a bundle of 20.
+  if (world.compendium.has(SRD_ARROWS)) world.compendium.get(SRD_ARROWS).system.quantity = 20;
+  world.addPack(ARMOURY, { label: "Homebrew Armoury", docs: armouryDocs() });
+  world.addPack(TRINKETS, { label: "Homebrew Trinkets", docs: trinketDocs() });
+  before?.(world, shop);
+  await loadRuntime(world);   // the shop arrives, and its first roll is a restock
+  const api = globalThis.game.modules.get("merchant-presets").api;
+  const restock = async (clock = "restock") => { await api.requestRestock(shop, { clock }); await tick(); };
+  /** Tick or untick packs in Configure Sources, as dnd5e's dialog writes the setting. */
+  const configure = async changes => {
+    world.settings[SOURCES] = { ...world.settings[SOURCES], ...changes };
+    await world.fire("updateSetting", { key: SOURCES, value: world.settings[SOURCES] }, { value: world.settings[SOURCES] }, {}, "gm");
+  };
+  return { world, shop, api, restock, configure };
+}
+
+const sourced = shop => shop.flags["merchant-presets"].sourced;
+const drawnNames = shop => shop.items.filter(drawn).map(i => i.name).sort();
+
+test("with the setting off, arriving and restocking read no source index and record nothing (#251)", async () => {
+  const { world, shop, restock } = await setUpSources(undefined, { on: false });
+  await restock();
+  assert.ok(world.calls.getIndex.length, "the bundles are indexed, as ever");
+  assert.ok(world.calls.getIndex.every(c => c.fields.length === 1 && c.fields[0] === "system.quantity"), "and nothing else is");
+  assert.equal(byName(shop, "Moonsteel Longsword").length, 0);
+  assert.equal(sourced(shop), undefined);
+});
+
+test("the setting is a world checkbox, off by default, worded from lang/en.json (#251)", async () => {
+  const { world } = await setUpSources(undefined, { on: false });
+  const setting = world.registered.stockFromSources;
+  assert.deepEqual({ scope: setting.scope, config: setting.config, type: setting.type, default: setting.default },
+    { scope: "world", config: true, type: Boolean, default: false });
+  assert.equal(setting.name, "MERCHANT_PRESETS.Sources.Setting.Name");
+  assert.equal(setting.hint, "MERCHANT_PRESETS.Sources.Setting.Hint");
+});
+
+test("a preset shop's restock draws its sourced goods whole and stamped; unticking their pack takes exactly those away (#251)", async () => {
+  const { world, shop, restock, configure } = await setUpSources();
+  await restock();
+  const shelf = shop.flags["merchant-presets"].shelf;
+  const [sword] = byName(shop, "Moonsteel Longsword");
+  assert.ok(sword, "the homebrew longsword is on the shelf");
+  assert.equal(sword.flags["merchant-presets"].drawn, shelf);
+  assert.equal(sword._stats.compendiumSource, HB_SWORD);
+  assert.equal(sword.img, "moon.webp");
+  assert.deepEqual(sword.flags.hb, { forged: "moon" }, "copied whole, the source module's own flags too");
+  assert.equal(sword.system.description.value, "<p>Cold to the touch.</p>");
+  assert.equal(byName(shop, "Kite Shield").length, 1);
+  assert.equal(byName(shop, "Shield of Warding").length, 0, "a magic item isn't an everyday good, and this shop has no magic clock");
+  assert.equal(byName(shop, "Brass Whistle").length, 0, "a trinket goes to the General Store");
+  assert.deepEqual(sourced(shop).restock, { count: 2, packs: ["Homebrew Armoury"], dropped: [] });
+
+  await shop.createEmbeddedDocuments("Item", [{ _id: "handAdded000002", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 }, flags: {} }]);
+  const tess = world.character("tess", { items: [{ _id: "boughtSword0001", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 },
+    flags: { "merchant-presets": { drawn: shelf } } }] });
+  const srdLines = drawnNames(shop).filter(n => !["Moonsteel Longsword", "Kite Shield"].includes(n));
+
+  await configure({ [ARMOURY]: false });
+  await restock();
+  assert.deepEqual(byName(shop, "Moonsteel Longsword").map(i => i._id), ["handAdded000002"], "the hand-added copy stays");
+  assert.equal(byName(shop, "Kite Shield").length, 0);
+  assert.equal(tess.items.length, 1, "the bought copy stays");
+  assert.deepEqual(drawnNames(shop), srdLines, "the curated lines are untouched");
+  assert.deepEqual(sourced(shop).restock, { count: 0, packs: [], dropped: [] });
+});
+
+test("a GM's own table, and a preset table with an edited quantity, get no sourced goods (#251)", async () => {
+  {
+    const { shop, restock } = await setUpSources(undefined, { before(world, shop) {
+      const config = shop.flags["merchant-presets"].shop.restock;
+      world.tables.push({ ...world.compendium.get(config.table), uuid: "RollTable.gmsOwnForge0001" });
+      config.table = "RollTable.gmsOwnForge0001";
+    } });
+    await restock();
+    assert.ok(byName(shop, "Longsword").length, "restocked");
+    assert.equal(byName(shop, "Moonsteel Longsword").length, 0);
+    assert.equal(sourced(shop), undefined);
+  }
+  {
+    const { shop, restock } = await setUpSources(undefined, { before(_world, shop) {
+      const config = shop.flags["merchant-presets"].shop.restock;
+      config.quantities = { ...config.quantities, [Object.keys(config.quantities)[0]]: "9" };
+    } });
+    await restock();
+    assert.equal(sourced(shop), undefined);
+    assert.ok(byName(shop, "Longsword").length, "restocked");
+    assert.equal(byName(shop, "Moonsteel Longsword").length, 0);
+  }
+});
+
+test("unticking the SRD sells a ticked book's reprint in place of a line, and drops the lines nobody reprints (#251)", async () => {
+  const { shop, api, restock, configure } = await setUpSources("Fletcher_Woodworker_Village_");
+  await restock();
+  assert.equal(byName(shop, "Arrows")[0]._stats.compendiumSource, SRD_ARROWS);
+  await configure({ "dnd5e.equipment24": false });
+  await restock();
+  const arrows = byName(shop, "Arrows");
+  assert.equal(arrows.length, 1, "the SRD copy is swapped, not kept beside the reprint");
+  assert.equal(arrows[0]._stats.compendiumSource, HB_ARROWS);
+  assert.ok(drawn(arrows[0]));
+  assert.equal(api.bundleOf(arrows[0]), 20, "the reprint keeps its bundle of 20");
+  assert.deepEqual(drawnNames(shop), ["Arrows"], "every other line is SRD-only, and drops");
+  assert.equal(sourced(shop).restock.dropped.length, 16);
+  assert.ok(!sourced(shop).restock.dropped.includes("ow3T8BuYwdTVUwFA"), "the Arrows line isn't dropped");
+});
+
+test("unticking Merchant Goods drops the meals, lodging and services (#251)", async () => {
+  const { shop, restock, configure } = await setUpSources("Inn_Tavern_Village_");
+  await restock();
+  assert.ok(byName(shop, "Meal, Modest").length);
+  await configure({ "merchant-presets.goods": false });
+  await restock();
+  const shelf = shop.flags["merchant-presets"].shelf;
+  assert.deepEqual(shop.items.filter(i => i.flags?.["merchant-presets"]?.drawn === shelf).map(i => i.name), ["Water (Pint)"],
+    "the everyday shelf keeps only its SRD line");
+});
+
+test("a shop whose every line is dropped empties, and the GM is warned once a session with its name (#251)", async () => {
+  const { shop, restock, configure } = await setUpSources("General_Store_Village_", { sources: { [TRINKETS]: false } });
+  await restock();
+  const warned = [];
+  globalThis.ui.notifications.warn = message => warned.push(message);
+  globalThis.game.i18n.localize = (key, data) => (data ? `${key} ${JSON.stringify(data)}` : key);
+  await configure({ "dnd5e.equipment24": false });
+  await restock();
+  assert.deepEqual(drawnNames(shop), []);
+  assert.ok(byName(shop, "Club").length, "the shopkeeper's gear stays");
+  await restock();
+  assert.deepEqual(warned, [`MERCHANT_PRESETS.Sources.EmptyShop ${JSON.stringify({ shop: shop.name })}`]);
+});
+
+test("the sources' indexes are read once a session, and again after Configure Sources changes (#251)", async () => {
+  const { world, restock, configure } = await setUpSources();
+  const first = world.calls.getIndex.length;   // the shop's arrival restocked it
+  assert.ok(world.calls.getIndex.some(c => c.collection === ARMOURY && c.fields.includes("system.rarity")));
+  await restock();
+  assert.equal(world.calls.getIndex.length, first, "the second restock reads no index");
+  await configure({ [TRINKETS]: false });
+  await restock();
+  assert.ok(world.calls.getIndex.length > first, "read again after the change");
+});
+
+test("a reprinted bundle keeps its size: every Item pack's quantities are indexed, not only dnd5e's (#251)", async () => {
+  const { api } = await setUpSources(undefined, { on: false });
+  assert.equal(api.bundleOf({ _stats: { compendiumSource: HB_ARROWS } }), 20);
+});
