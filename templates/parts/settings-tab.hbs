@@ -305,6 +305,25 @@
         {{#if restock.newLinesRefused}}
           <div class="mp-refused is-new-lines" data-pen="New lines error"><span data-pen="New lines error text" role="alert">{{restock.newLinesRefused}}</span></div>
         {{/if}}
+        {{!-- Everything the ticked sources add (#251, design band 24): one formula for each good drawn, and the packs that feed the shop. --}}
+        {{#if restock.sources}}
+          <div class="mp-sources" data-pen="Sources">
+            <div class="mp-schedule-row" data-pen="Sources row">
+              <span class="mp-rate-label" data-pen="Sources label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label"}}</span>
+              <label class="mp-field {{#if restock.sources.refused}}is-refused{{/if}}" data-pen="Field Sources">
+                <input type="text" data-pen="Value" value="{{restock.sources.value}}" placeholder="1" data-op="sourcesQuantity" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.refused}}aria-invalid="true"{{/if}} />
+              </label>
+              <em class="mp-plain" data-pen="Sources plain">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Plain" count=restock.sources.count}}</em>
+            </div>
+            {{#if restock.sources.refused}}
+              <div class="mp-refused is-new-lines" data-pen="Sources error"><span data-pen="Sources error text" role="alert">{{restock.sources.refused}}</span></div>
+            {{/if}}
+            <div class="mp-sources-packs" data-pen="Sources packs">
+              <span data-pen="Sources packs names">{{restock.sources.packNames}}</span>
+              <button type="button" class="mp-sources-configure" data-action="configureSources" data-pen="Sources configure" aria-label="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}" data-tooltip="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}">{{mpIcon "settings" pen="Sources configure icon"}}</button>
+            </div>
+          </div>
+        {{/if}}
         <div class="mp-quantity-list" data-pen="Quantity list">
           <label class="mp-quantity-find" data-pen="Find row">
             {{mpIcon "search" pen="Find icon"}}
@@ -313,11 +332,15 @@
           <div class="mp-quantity-rule" data-pen="Find rule"></div>
           <div class="mp-quantity-rows">
             {{#each restock.quantities}}
-              <div class="mp-quantity-row {{#if alt}}is-alt{{/if}}" data-pen="Line {{name}}" data-name="{{key}}">
+              <div class="mp-quantity-row {{#if alt}}is-alt{{/if}} {{#if dropped}}is-dropped{{/if}}" data-pen="Line {{name}}" data-name="{{key}}">
                 <span data-pen="{{name}} name">{{name}}</span>
+                {{#if dropped}}
+                  <em class="mp-plain" data-pen="{{name}} off reason">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Off"}}</em>
+                {{else}}
                 <label class="mp-field {{#if refused}}is-refused{{/if}}" data-pen="{{name}} field">
                   <input type="text" data-pen="{{name}} formula" value="{{value}}" placeholder="{{placeholder}}" data-op="quantity" data-id="{{id}}" aria-label="{{name}}" {{#if refused}}aria-invalid="true"{{/if}} />
                 </label>
+                {{/if}}
               </div>
               {{#if refused}}
                 <div class="mp-refused is-line {{#if alt}}is-alt{{/if}}" data-pen="{{name}} error" data-name="{{key}}"><span data-pen="{{name}} error text" role="alert">{{refused}}</span></div>

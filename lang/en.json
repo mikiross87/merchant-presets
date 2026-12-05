@@ -410,6 +410,11 @@
           "Quantities": "How many a restock stocks",
           "NewLines": "New lines",
           "NewLinesPlain": "for goods with no number of their own",
+          "Sources": {
+            "Label": "From your sources",
+            "Plain": "for each of the {count} goods drawn",
+            "Off": "Off: its source is unticked"
+          },
           "Find": "Find a good…",
           "Restocks": "Restocks",
           "WhenOpens": "when the shop opens",
