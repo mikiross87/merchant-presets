@@ -1394,6 +1394,8 @@
 .shop-sheet .mp-schedule-row { display: flex; align-items: center; gap: 10px; align-self: stretch; }
 /* From your sources (#251, design band 24): its row under New lines, then the packs that feed the shop. */
 .shop-sheet .mp-sources { display: flex; flex-direction: column; gap: 4px; align-self: stretch; }
+/* Its formula is drawn in the regular weight, as wide as what's typed, in the New lines field's box. */
+.shop-sheet .mp-sources .mp-field input { flex: none; min-width: 1ch; field-sizing: content; font-weight: 400; }
 .shop-sheet .mp-sources-packs { display: flex; align-items: center; gap: 6px; padding-left: 90px; }
 .shop-sheet .mp-sources-packs > span { flex: 1 1 0; min-width: 0; font: 400 12px/14px "Roboto Condensed", system-ui, sans-serif; color: var(--mp-muted); }
 .shop-sheet .mp-sources-configure { all: unset; flex: none; display: flex; align-items: center; cursor: pointer; color: var(--mp-muted); }
