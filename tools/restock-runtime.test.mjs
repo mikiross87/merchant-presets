@@ -939,7 +939,7 @@ test("the sourced count holds only goods that reach the shelf: a curated line of
 /** The setting's own `onChange`, as Foundry calls it on a client: (value, options, userId of the writer). */
 const toggled = (world, value, userId = "gm") => { world.registered.stockFromSources.onChange(value, {}, userId); return tick(); };
 /** How many times each shop's clocks were restocked: a restock redraws `drawn` goods, so count the queries instead. */
-const spyRestocks = world => {
+const spyRestocks = () => {
   const seen = [];
   const query = globalThis.game.user.query;
   globalThis.game.user.query = (name, data) => { seen.push(`${data.shopUuid}:${data.clock}`); return query.call(globalThis.game.user, name, data); };
@@ -950,7 +950,7 @@ test("turning the setting on asks the GM once, and Yes restocks every clock of e
   const { world, shop } = await setUpSources("Armourer_Blacksmiths_Village_", { on: false });
   const second = world.merchant("Fletcher_Woodworker_Village_");
   world.actors.push(second);
-  const seen = spyRestocks(world);
+  const seen = spyRestocks();
   world.calls.confirmAnswer = true;
   await toggled(world, true);
   assert.equal(world.calls.confirms.length, 1);
@@ -962,7 +962,7 @@ test("turning the setting on asks the GM once, and Yes restocks every clock of e
 
 test("No leaves every shop alone (#251)", async () => {
   const { world } = await setUpSources("Armourer_Blacksmiths_Village_", { on: false });
-  const seen = spyRestocks(world);
+  const seen = spyRestocks();
   world.calls.confirmAnswer = false;
   await toggled(world, true);
   assert.equal(world.calls.confirms.length, 1);
@@ -971,7 +971,7 @@ test("No leaves every shop alone (#251)", async () => {
 
 test("turning it off, or a change another user made, or a player's client, opens nothing (#251)", async () => {
   const { world } = await setUpSources("Armourer_Blacksmiths_Village_", { on: true });
-  const seen = spyRestocks(world);
+  const seen = spyRestocks();
   await toggled(world, false);
   await toggled(world, true, "someone-else");
   globalThis.game.user.isGM = false;
