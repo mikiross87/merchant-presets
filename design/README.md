@@ -6,11 +6,26 @@
 
 ## Canvas layout
 
-Frames sit on a grid, numbered by band, and the layer order matches it. Light variants go in the left column (x 800), dark in the next (x 1800), further variants to the right, with at least 80 px between columns (the columns keep their x even beside the narrower 480 px frames) and 120 px between bands. Keep new screens on the grid.
+The canvas has six pages, one per surface (#330). A frame's page says what kind of thing it draws:
+
+| Page | Frames | Rows |
+|---|---|---|
+| Components | The reusable parts: 00 Components, 00 Window Parts, 00 Settings Parts | one |
+| Shop window | Whole windows on the Buy or Sell tab | Storefront (bands 01, 20) · Sell (02) · Closed (04) · Inn and service shops (05, 15) · Compendium preview (16) |
+| Settings (GM) | Whole windows on the Settings tab | One per section, in the nav's order: Details · Terms · Deals · Won't buy · Hours · Restock · Customers · Till. A frame sits in the row of the section its nav shows active |
+| Narrow | The 480 px windows | Storefront (06, 17) · Sell (11) · Settings (11) |
+| Cards & boards | What isn't a whole window: popovers, dialogs, chat cards and the state boards | Popovers and dialogs (01 Terms of Trade, 07 Buyer Picker, 18 Call form) · Trade States (08) · Sell Trade States and the no-clock bill (12, 13) · Deals (10) · Chat cards (07, 21) · Haggle chat card (18) |
+| Explore | Ideas, not agreed design (see below) | |
+
+Every page is laid out the same way. A row holds one subject. In a row, frames run left to right in band order, each light master followed by its dark instance (and any other instance of it), 80 px apart. Rows are 120 px apart, and every row starts at x 0. The layer order is the reading order.
+
+**Adding a screen:** give it the next band number (24) and a row in the table below. Put it on the page for its surface, at the right end of the row for its subject, or in a new row at the bottom when it's a new subject. A new state of an existing screen keeps that screen's band number.
+
+A **band** is the number a frame's name starts with. It tags the feature that added the frame, and code comments, `fixtures.mjs` and issues refer to frames by it, so it never changes. Since #330 it no longer says where a frame sits: one band's frames can be on several pages (band 20 has its Settings frames on *Settings (GM)* and its storefront on *Shop window*).
 
 | Band | Frames |
 |---|---|
-| 00 | Components: the reusable parts and the price states. Window Parts sits above the light column (x 760), over the screens that use it |
+| 00 | Components: the reusable parts and the price states; Window Parts; Settings Parts |
 | 01 | Storefront — Light / Dark / Player (Light); Terms of Trade popover, light and dark |
 | 02 | Sell — Light / Dark |
 | 03 | Settings (GM) — Light / Dark; Settings (GM) · Restock — Light / Dark |
@@ -34,9 +49,7 @@ Frames sit on a grid, numbered by band, and the layer order matches it. Light va
 | 21 | Spellcasting chat card (#87, #237): Spellcasting · Chat Card — Light / Dark. A bought named service is announced as dnd5e 6's own usage card for the spell, spoken by the shop: Raise Dead as a GM sees it (the spell's description, materials and pills, and the **Effects** tray with **Apply**), and Identify bought twice (no effects, so no tray). The only part this module draws is the flavor line under the shop's name: "Cast for **Aria**", "Cast twice for **Aria**". Players see the same card without the tray. The rest is dnd5e's card, measured from dnd5e 6.0.6 in both themes; Pencil has no small caps or dashed strokes, so the sender's small caps and the dashed rules are drawn plain. Level services and dnd5e 5.3 keep today's message |
 | 22 | Magic clock (#234): Settings (GM) · Restock, magic — Light / Dark. A shop with magic lines shows a switch, **Everyday** \| **Magic**, at the top of Restock (in the schedule pills' style), and every frame that draws Restock shows it at Everyday. The Magic side is the same section for the shop's second table: its own table card ("Armourer & Blacksmiths · Magic (Town)", 27 goods), the magic lines at their #233 odds (`1d6-5` in a Town), the schedule at **Dice…** with the formula field drawn ("Days, as a dice formula", `3d6+14`), its own last and next restock, and **Restock now**. No till note: only the everyday restock refills the till. Players see the magic finds with their *New* marks |
 | 23 | Shop details (#283, #284): Settings (GM) · Details — Light / Dark (**Details** first in the section nav, in every Settings frame; the tab still opens on Terms): **Settlement** as Village / Town / City pills in the schedule pills' style, and **Description** as a plain text field, paragraphs split by a blank line. Players see the size chip and the description as the header shows them. The labels reuse existing text: dnd5e's *Details* and *Description*, and *Settlement* from *Set up as shop…* |
-| X | Explore lane: ideas, not agreed design (see below) |
-
-A new agreed screen goes in the next band (24, at y 22845) and gets a row here.
+| X | Explore page: ideas, not agreed design (see below) |
 
 Every window mockup except **01 Storefront — Player (Light)** draws the GM's window (the popover, picker, chat card and trade-state frames draw no window): three tabs, the third badged `GM`, and the NPC sheet button in the window bar. That one frame draws the same window as a player gets it, with two tabs and no NPC sheet button.
 
@@ -44,14 +57,16 @@ Every window mockup except **01 Storefront — Player (Light)** draws the GM's w
 
 The six 920 px screens draw their window bar, hero and tabs as instances of the **Window Parts** components, and every Bill of Sale draws its heading from **Slip Head** and its button from **Seal Button**. A screen overrides only what differs: its active tab, the Inn's name and portrait, the Closed chip, or the slip's kicker. The narrow screen's header is built differently and stays its own drawing.
 
-### Explore lane
+The fifteen Settings masters draw their section nav as an instance of **Section Nav** (Settings Parts, #330). The component has no section active; each screen switches its own on, and the compendium preview hides *Players can visit* and *Reset to preset*. A new section is one new item in the component, which puts it in every Settings frame; a new Settings screen starts from a copy of a master and moves the active override to its own item.
 
-Ideas and rough mocks go in the **Explore** lane, starting at x 4800, to the right of every band. Nothing there is agreed design, and #103 doesn't build from it.
+### Explore page
 
-- **Place:** level with the band the idea explores, so it reads beside the screen it challenges.
+Ideas and rough mocks go on the **Explore** page. Nothing there is agreed design, and #103 doesn't build from it.
+
+- **Place:** on the Explore page, laid out by the same rule as the other pages.
 - **Name:** `X<band> <Screen> · <idea> (#issue)`, e.g. `X02 Sell · Haggle (#112)`.
 - **Build:** light only, not reusable. Start from a detached copy of the master: its contents as a plain frame, not an instance, so you can add and remove nodes. Through Pencil's `execute` API that's `Insert(document, Get(masterId))` with `reusable` and `id` removed. Its window parts stay live instances.
-- **Accepted:** move it into its band (or the next new one), make it a reusable master with a dark instance, and write the decision here.
+- **Accepted:** move it to its page and row (with its band's number, or the next new one), make it a reusable master with a dark instance, and write the decision here.
 - **Rejected:** delete the frame and record why under the relevant section's "Rejected" list. Git history keeps the drawing.
 
 Draw explorations on their own branch, so a PR of agreed design doesn't carry half-finished ideas.
@@ -292,6 +307,10 @@ Reusable in the Window Parts frame:
 - Window Bar: title, the NPC sheet button and close
 - Hero: portrait; the today line ("Fresh stock today" and the day chip, each only when it applies, the line gone when neither does); name; description; the chips row (open, size, terms); and the purse panel. The today line came with #285's larger portrait, which left the name too little room beside the chip
 - Tabs: Buy, Sell and Settings with its `GM` badge; Buy active
+
+Reusable in the Settings Parts frame:
+
+- Section Nav: the *Players can visit* switch, the eight sections (none active) and *Reset to preset*. An instance makes a section active by overriding its item's fill, stroke and left rule, its icon's fill and its label's weight
 
 The rest of the window (category nav, the Bill of Sale's lines, notices, the Terms popover, the Settings form, the chat card) is built from these and the tokens above.
 
