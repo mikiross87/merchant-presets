@@ -364,7 +364,8 @@ day of the year.
 
 ### Stock from your sources
 
-Off by default. Turn on *Shops stock from your sources* and the shops follow
+On in new worlds; a world whose shops were already trading keeps it off until you
+turn it on. With *Shops stock from your sources* on, the shops follow
 the boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
 
 - **Ticked Item compendiums add to the shelves.** Each restock draws a few

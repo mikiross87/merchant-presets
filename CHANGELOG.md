@@ -21,7 +21,8 @@ than for the code. Reference the issue or PR it closes.
   it if no book has one; untick Merchant Goods and the meals, lodging and
   services leave. Settings → Restock shows the goods drawn, the packs they
   came from and one quantity formula for them. Shops on their own stock
-  table, or set to top up, are left as they are. Off by default (#251).
+  table, or set to top up, are left as they are. On in new worlds; a world whose shops are already trading keeps it off until you
+  turn it on (#251).
 
 ### Changed
 
