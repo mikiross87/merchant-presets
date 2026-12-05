@@ -34,7 +34,7 @@ const SHOP_KINDS = {
   "Tinkering Store": "tinkering-store",
 };
 
-const isMagic = entry => (entry.system?.properties ?? []).includes("mgc");
+export const isMagic = entry => (entry.system?.properties ?? []).includes("mgc");
 
 /**
  * The shop that sells an item, from its index entry, or null when no row of #251's table matches.
@@ -124,4 +124,91 @@ export function scannablePacks(packs, config) {
 export function shopKindOfTable(name) {
   const match = /^(.+?)(?: · Magic)? \((?:Village|Town|City)\)$/.exec(name);
   return (match && SHOP_KINDS[match[1]]) || null;
+}
+
+const TIERS = ["Village", "Town", "City"];
+
+/** Stock formulas by price band, as `[upTo, [village, town, city]]` (build_srd.py's STOCK_BANDS). */
+const STOCK_BANDS = [
+  [1, ["2d6+4", "3d6+8", "4d10+20"]], [10, ["1d6+2", "2d6+4", "3d8+8"]],
+  [50, ["1d4+1", "1d6+2", "2d6+4"]], [250, ["1d2", "1d3+1", "1d4+2"]],
+  [1000, ["1d2-1", "1d2", "1d3"]], [Infinity, ["1d3-2", "1d2-1", "1d2-1"]],
+];
+
+/** Gold pieces per denomination (build_srd.py's COIN). */
+const COIN = { pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01 };
+
+/** 1 restock in N finds a magic item, by rarity as `[village, town, city]` (MAGIC_ODDS). */
+const MAGIC_ODDS = { common: [4, 3, 2], uncommon: [null, 6, 4], rare: [null, null, 10] };
+
+/** Lines a restock may add: mundane and magic, as `[village, town, city]`. */
+const SLOTS = { restock: [2, 4, 6], magic: [1, 2, 3] };
+
+function tierIndex(tier) {
+  const at = TIERS.indexOf(tier);
+  if (at < 0) throw new Error(`Unknown shop tier: ${tier}`);
+  return at;
+}
+
+/** The stock formula for an item worth `gp`, as the shipped shops price their lines. */
+export function bandFormula(gp, tier) {
+  const at = tierIndex(tier);
+  return STOCK_BANDS.find(([under]) => gp < under)[1][at];
+}
+
+/** N for a magic find of this rarity at this tier, or null where no shop of that size stocks it. */
+export function rareOdds(rarity, tier) {
+  return MAGIC_ODDS[rarity]?.[tierIndex(tier)] ?? null;
+}
+
+/** A dnd5e price in gold pieces, or null when the denomination is unknown. */
+export function priceGp(price) {
+  const rate = COIN[price?.denomination];
+  return rate === undefined ? null : price.value * rate;
+}
+
+/** mulberry32 seeded from a string hash (FNV-1a), so a seed always draws the same lines. */
+function seeded(seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
+ * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
+ * and stops at the cap, a find being one copy.
+ *
+ * @param {{uuid: string, price: {value: number, denomination: string}, rarity: string}[]} candidates
+ * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null}} opts
+ * @returns {{uuid: string, formula: string}[]}
+ */
+export function sampleSources(candidates, { tier, clock, seed, formula }) {
+  const cap = SLOTS[clock]?.[tierIndex(tier)];
+  if (cap === undefined) throw new Error(`Unknown stock clock: ${clock}`);
+  const rand = seeded(seed);
+  const order = [...candidates];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const lines = [];
+  for (const c of order) {
+    if (lines.length >= cap) break;
+    if (clock === "magic") {
+      const odds = rareOdds(c.rarity, tier);
+      if (!odds || Math.floor(rand() * odds) !== 0) continue;
+      lines.push({ uuid: c.uuid, formula: "1" });
+    } else {
+      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(priceGp(c.price) ?? 0, tier) });
+    }
+  }
+  return lines;
 }

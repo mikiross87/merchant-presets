@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { excluded, routeOf, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
+import { bandFormula, excluded, priceGp, rareOdds, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -113,4 +113,78 @@ test("every shipped shop table maps to a shop", () => {
   assert.ok(tables.length >= 80, `${tables.length} tables`);
   for (const n of tables) assert.ok(shopKindOfTable(n), n);
   assert.equal(new Set(tables.map(shopKindOfTable)).size, 17);
+});
+
+test("bandFormula follows build_srd.py's STOCK_BANDS at every edge", () => {
+  const rows = [
+    [0.99, ["2d6+4", "3d6+8", "4d10+20"]], [1, ["1d6+2", "2d6+4", "3d8+8"]],
+    [9.99, ["1d6+2", "2d6+4", "3d8+8"]], [10, ["1d4+1", "1d6+2", "2d6+4"]],
+    [49.99, ["1d4+1", "1d6+2", "2d6+4"]], [50, ["1d2", "1d3+1", "1d4+2"]],
+    [249.99, ["1d2", "1d3+1", "1d4+2"]], [250, ["1d2-1", "1d2", "1d3"]],
+    [999.99, ["1d2-1", "1d2", "1d3"]], [1000, ["1d3-2", "1d2-1", "1d2-1"]],
+  ];
+  for (const [gp, formulas] of rows) {
+    ["Village", "Town", "City"].forEach((tier, i) => assert.equal(bandFormula(gp, tier), formulas[i], `${gp} ${tier}`));
+  }
+  assert.throws(() => bandFormula(5, "Hamlet"), /tier/);
+});
+
+test("rareOdds follows MAGIC_ODDS", () => {
+  assert.deepEqual(["Village", "Town", "City"].map(t => rareOdds("common", t)), [4, 3, 2]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => rareOdds("uncommon", t)), [null, 6, 4]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => rareOdds("rare", t)), [null, null, 10]);
+  assert.equal(rareOdds("legendary", "City"), null);
+  assert.equal(rareOdds("", "City"), null);
+  assert.throws(() => rareOdds("common", "Hamlet"), /tier/);
+});
+
+test("priceGp converts a price to gold", () => {
+  assert.equal(priceGp({ value: 5, denomination: "sp" }), 0.5);
+  assert.equal(priceGp({ value: 2, denomination: "pp" }), 20);
+  assert.equal(priceGp({ value: 3, denomination: "gp" }), 3);
+  assert.equal(priceGp({ value: 4, denomination: "ep" }), 2);
+  assert.equal(priceGp({ value: 100, denomination: "cp" }), 1);
+  assert.equal(priceGp({ value: 3, denomination: "zz" }), null);
+  assert.equal(priceGp(undefined), null);
+});
+
+const cand = (i, over = {}) => ({ uuid: `Compendium.hb.items.${i}`, name: `Item ${i}`, price: { value: 5, denomination: "gp" }, rarity: "", magic: false, ...over });
+const many = (n, over) => Array.from({ length: n }, (_, i) => cand(i, over));
+
+test("a restock draws at most its slots, the same lines for the same seed", () => {
+  const draw = seed => sampleSources(many(50), { tier: "Town", clock: "restock", seed, formula: null });
+  const a = draw("shelf/1000");
+  assert.equal(a.length, 4);
+  assert.deepEqual(draw("shelf/1000"), a);
+  assert.notDeepEqual(draw("shelf/2000"), a);
+  assert.equal(new Set(a.map(l => l.uuid)).size, 4);
+  assert.ok(a.every(l => l.formula === "2d6+4"));
+  const slots = tier => sampleSources(many(50), { tier, clock: "restock", seed: "s", formula: null }).length;
+  assert.deepEqual(["Village", "Town", "City"].map(slots), [2, 4, 6]);
+  assert.equal(sampleSources(many(3), { tier: "City", clock: "restock", seed: "s", formula: null }).length, 3);
+  assert.deepEqual(sampleSources([], { tier: "City", clock: "restock", seed: "s", formula: null }), []);
+});
+
+test("a given formula replaces the price band", () => {
+  const lines = sampleSources(many(50), { tier: "Town", clock: "restock", seed: "s", formula: "1d4" });
+  assert.ok(lines.length && lines.every(l => l.formula === "1d4"));
+});
+
+test("a magic restock rolls each candidate against its odds, one copy each", () => {
+  const items = many(50, { rarity: "common", magic: true });
+  const draw = seed => sampleSources(items, { tier: "City", clock: "magic", seed, formula: null });
+  for (const seed of ["a", "b", "c", "d"]) {
+    const lines = draw(seed);
+    assert.ok(lines.length <= 3);
+    assert.ok(lines.every(l => l.formula === "1"));
+  }
+  assert.deepEqual(draw("a"), draw("a"));
+  assert.ok(draw("a").length > 0 || draw("b").length > 0 || draw("c").length > 0);
+  // No odds at this tier: nothing is found.
+  const rare = many(50, { rarity: "rare", magic: true });
+  assert.deepEqual(sampleSources(rare, { tier: "Town", clock: "magic", seed: "a", formula: null }), []);
+});
+
+test("sampleSources rejects an unknown tier", () => {
+  assert.throws(() => sampleSources(many(3), { tier: "Hamlet", clock: "restock", seed: "s", formula: null }), /tier/);
 });
