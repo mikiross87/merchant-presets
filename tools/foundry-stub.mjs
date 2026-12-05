@@ -62,7 +62,7 @@ const itemDoc = data => Object.defineProperty(data, "toObject", { value() { retu
 
 /**
  * Install the globals and return the world they describe.
- * @returns {{hooks, actors, tables, scenes, compendium, calls, settings, merchant, character, receive, fire, failSetting}}
+ * @returns {{hooks, actors, tables, scenes, compendium, calls, settings, merchant, character, receive, fire, failSetting, addPack}}
  */
 export function createWorld() {
   const hooks = { once: new Map(), on: new Map() };
@@ -74,7 +74,7 @@ export function createWorld() {
   // `writes` is every settings.set and actor#update call, in the order they
   // actually happened — the only way to test a write-ordering guarantee
   // (#100 review: the autoRestock write must land before the actor's own).
-  const calls = { itemUpdates: [], tablesCreated: 0, messages: [], writes: [], socket: [] };
+  const calls = { confirms: [], confirmAnswer: true, itemUpdates: [], tablesCreated: 0, messages: [], writes: [], socket: [], getIndex: [] };
   // This module's settings by key; another module's as "<module>.<key>".
   const registered = {};
   const settings = {
@@ -82,7 +82,9 @@ export function createWorld() {
     ignoreStockWeight: false, drinksHydrate: true, mealsFeed: true, activityFeeds: true, animalsSpawn: true,
     spellcastingToChat: true, tradeChat: "public",
     // The stub world keeps time: its tests are about the clock. Auto's own rule is tools/clock.test.mjs's.
-    followClock: "always"
+    followClock: "always",
+    // dnd5e's Configure Sources (#251): every pack ticked.
+    "dnd5e.packSourceConfiguration": {}
   };
   // No world ever has a stored value in the stub: every setting is at its default.
   const storage = { get: () => ({ find: () => undefined }) };
@@ -103,6 +105,8 @@ export function createWorld() {
       fromUuid: async uuid => compendium.get(uuid) ?? tables.find(t => t.uuid === uuid)
         ?? actors.find(a => a.uuid === uuid) ?? null
     },
+    // The confirm dialogs the runtime opens: each call is kept in `calls.confirms`, answered with `calls.confirmAnswer`.
+    applications: { api: { DialogV2: { confirm: async config => { calls.confirms.push(config); return calls.confirmAnswer; } } } },
     // A setting's typed field (the world rates, #110): only ever handed to `register`, which ignores it.
     data: { fields: { NumberField: class { constructor(options) { this.options = options; } } } }
   };
@@ -155,8 +159,9 @@ export function createWorld() {
       on: (name, fn) => socketHandlers.set(name, fn),
       emit: (name, message) => calls.socket.push({ name, message })
     },
-    // The goods pack's index, as Foundry loads it at startup: the ids _source/goods ships.
-    packs: Object.assign([], { get: id => (id === "merchant-presets.goods" ? { index: goodsIndex() } : undefined) }),
+    // The goods pack's index, as Foundry loads it at startup: the ids _source/goods ships. Other
+    // packs only once a test adds them (`addPack`); the goods pack itself is never listed.
+    packs: Object.assign([], { get(id) { return this.find(p => p.collection === id) ?? (id === "merchant-presets.goods" ? { index: goodsIndex() } : undefined); } }),
     // The key itself: a test reads which text was asked for, not an English translation.
     i18n: { lang: "en", localize: key => key },
     world: { id: "stub-world" },
@@ -271,7 +276,20 @@ export function createWorld() {
    *  it landing first, rather than being silently skipped over. */
   const failSetting = (scope, key) => failingSettings.add(scope === "merchant-presets" ? key : `${scope}.${key}`);
 
-  return { hooks, actors, tables, scenes, compendium, calls, settings, registered, merchant, character, receive, fire, failSetting };
+  /**
+   * An Item pack (#251), listed in `game.packs`: its index is `docs` with their uuids, each `getIndex`
+   * call is counted on `calls.getIndex`, and each doc is served by `fromUuid` with a `toObject`.
+   */
+  function addPack(collection, { packageName = collection.split(".")[0], label = collection, docs = [] } = {}) {
+    const entries = docs.map(d => ({ ...structuredClone(d), uuid: `Compendium.${collection}.Item.${d._id}` }));
+    for (const entry of entries) compendium.set(entry.uuid, itemDoc(structuredClone(entry)));
+    const pack = { collection, documentName: "Item", metadata: { id: collection, packageName, label },
+      async getIndex({ fields } = {}) { calls.getIndex.push({ collection, fields }); return entries; } };
+    globalThis.game.packs.push(pack);
+    return pack;
+  }
+
+  return { hooks, actors, tables, scenes, compendium, calls, settings, registered, merchant, character, receive, fire, failSetting, addPack };
 }
 
 /** Load the runtime into the world `createWorld` installed, and run init and ready. */

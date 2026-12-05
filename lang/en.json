@@ -410,6 +410,12 @@
           "Quantities": "How many a restock stocks",
           "NewLines": "New lines",
           "NewLinesPlain": "for goods with no number of their own",
+          "Sources": {
+            "Label": "From your sources",
+            "Plain": "for each of the {count} goods drawn",
+            "Drawn": "{count} goods drawn",
+            "Off": "Off: its source is unticked"
+          },
           "Find": "Find a good…",
           "Restocks": "Restocks",
           "WhenOpens": "when the shop opens",
@@ -545,6 +551,14 @@
         "invalid-call": "That haggle can't be called: pick a character without a deal here, a side this shop trades on, and a DC from 1 to 40.",
         "no-permission": "Your role doesn't have permission to query users, which haggling needs. Ask the GM to grant it in Configure Permissions."
       }
+    },
+    "Sources": {
+      "Setting": {
+        "Name": "Shops stock from your sources",
+        "Hint": "Shops also sell items from the Item compendiums ticked in dnd5e's Configure Sources: each restock adds up to 2, 4 or 6 everyday items (village, town, city) and up to 1, 2 or 3 magic ones to the shops that deal in them. Untick SRD 5.2 and a shop sells a ticked book's copy of each good instead, or stops selling it if no book has one. Untick Merchant Goods and the meals, lodging and services leave the shelves. A shop on a stock table of your own, or one set to top up, is left as it is, and goods players bought or you added by hand stay. On in new worlds; a world whose shops are already trading keeps it off until you turn it on."
+      },
+      "RestockNow": "Restock the shops that stock from your sources now, so their new goods show up at once? A restock redraws only what the stock table put on the shelf. If you don't, each shop picks them up at its next restock.",
+      "EmptyShop": "{shop} has nothing left to stock: every line comes from a source that's unticked. Tick one in Configure Sources to fill it again."
     }
   }
 }

@@ -335,6 +335,16 @@ test("a shop's New lines formula is optional: null until a GM sets one, then a d
   assert.equal(validateShop({ version: SHOP_VERSION, restock: { default: 2 } }).ok, false, "a formula is text, as quantities are");
 });
 
+test("a clock's sourced-goods formula is optional: absent or null, else a dice formula (#251)", () => {
+  assert.equal(Object.hasOwn(shopFrom({ version: SHOP_VERSION }).restock, "sources"), false, "old configs stay as stored");
+  assert.ok(validateShop({ version: SHOP_VERSION, restock: { sources: null } }).ok);
+  assert.ok(validateShop({ version: SHOP_VERSION, restock: { sources: "1d4" } }).ok);
+  assert.equal(validateShop({ version: SHOP_VERSION, restock: { sources: "lots" } }).ok, false);
+  assert.equal(validateShop({ version: SHOP_VERSION, restock: { sources: 2 } }).ok, false);
+  assert.ok(validateShop({ version: SHOP_VERSION, magic: { table: "RollTable.m", sources: "1d4" } }).ok);
+  assert.equal(validateShop({ version: SHOP_VERSION, magic: { table: "RollTable.m", sources: "lots" } }).ok, false);
+});
+
 test("customers.table names a busy-day table, or null for the shipped one for the shop's size (#226)", () => {
   assert.equal(shopFrom({ version: SHOP_VERSION }).customers.table, null);
   assert.equal(validateShop({ version: SHOP_VERSION, customers: { table: "RollTable.abc" } }).ok, true);

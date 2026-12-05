@@ -18,7 +18,10 @@ stock that runs out and comes back, a purse that runs dry, and hours it keeps.
 ![A shop window open at the counter, with the bill of sale filled in](docs/media/cover.webp)
 
 Built entirely from **SRD 5.2** (CC-BY-4.0) plus this module's own goods, so it
-works in any `dnd5e` world and redistributes no paid content.
+works in any `dnd5e` world and redistributes no paid content. If you own other
+books, third-party packs or homebrew compendiums, turn on
+[*Shops stock from your sources*](#stock-from-your-sources) and the shops sell
+from those too.
 
 Inspired by the free homebrew *Stores for D&D 2024* by
 [The Inspired Arcana](https://www.patreon.com/TheInspiredArcana). It's worth
@@ -39,8 +42,9 @@ https://github.com/mikiross87/merchant-presets/releases/latest/download/module.j
 | System | `dnd5e` 5.3.0+ |
 | Optional | `simple-nutrition-5e` 1.0+, for meals and food that feed characters |
 
-No book modules are needed, or used. The Player's Handbook and Dungeon Master's
-Guide modules are not consulted even when installed.
+No book modules are needed. Other compendiums are read only when you turn on
+[*Shops stock from your sources*](#stock-from-your-sources), and then only the
+ones ticked in dnd5e's *Configure Sources*.
 
 ## Compendiums
 
@@ -123,6 +127,10 @@ you make it, and every open window reprices at once:
 - **Won't buy**: item types and kinds of goods the shop turns away.
 - **Hours**: when it opens and closes, or open around the clock.
 - **Restock**: how often, whether it re-rolls or tops up, and *Restock now*.
+  With *Shops stock from your sources* on, it also shows the goods the last
+  restock drew from your sources, the packs they came from, one quantity
+  formula for all of them, and any line switched off because its source is
+  unticked.
 - **Players can visit**, and **Reset to preset** to put the shop back as it
   shipped (its deals stay).
 
@@ -354,6 +362,40 @@ game.modules.get("merchant-presets").api.restock(actor)
 **Closed days and holidays** aren't supported: a shop keeps the same hours every
 day of the year.
 
+### Stock from your sources
+
+On in new worlds; a world whose shops were already trading keeps it off until
+you turn it on. With *Shops stock from your sources* on, the shops follow the
+boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
+
+- **Ticked Item compendiums add to the shelves.** Each restock draws a few
+  items from them for the shops that deal in that kind of item: weapons and
+  heavier armour at the smith, ranged weapons and ammunition at the fletcher,
+  potions at the alchemist, poisons at the fence, scrolls, wands and magic
+  wondrous items at the arcane store, gems and rings at the jeweler, and so on,
+  with gear, containers and trinkets at the general store. A Village draws up
+  to 2 everyday goods, a Town up to 4 and a City up to 6 at each restock, and
+  magic items up to 1, 2 and 3, at the same odds as the shipped ones (common
+  anywhere, uncommon in towns and cities, rare in cities only). Items that
+  duplicate an SRD item, cost nothing, or are rarer than the settlement sells
+  are left out.
+- **The shops' own lines follow the boxes too.** Untick SRD 5.2 and a shop
+  sells a ticked book's copy of each good instead, or stops selling it while no
+  ticked book has one. Untick *Merchant Goods* and the meals, lodging, services
+  and spell components leave the shelves.
+- **Untick a source and its goods leave at the next restock.** Goods players
+  bought, and goods you added by hand, stay.
+- **Only shops still on the stock table they came with and set to re-roll**
+  take part, whatever quantities you changed. A shop on a stock table of your
+  own, or one set to top up, is left as it is.
+
+Turning the setting on offers to restock the shops that take part at once, so
+the new goods show up now rather than at each shop's next restock. A shop left with nothing
+to sell, because every line's source is unticked, gets a warning naming it.
+
+Merchant Presets reads these compendiums at runtime, in your world. It ships
+none of their content.
+
 ## What a shop will buy, and with what
 
 **Coin is finite.** Each merchant has a purse scaled to its trade and the
@@ -424,4 +466,6 @@ Building the packs and changing what the shops stock are covered in
 Unofficial fan content, not approved or endorsed by Wizards of the Coast.
 Item statistics, prices and descriptions derive from System Reference Document
 5.2, © Wizards of the Coast LLC, licensed under
-[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
+[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Items a shop
+draws from your own sources come from the compendiums you have installed and
+enabled; this module ships none of them.

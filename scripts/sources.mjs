@@ -1,0 +1,272 @@
+/**
+ * Stocking from Configure Sources (#251): which shop an item from another compendium belongs to,
+ * and what stays out. Kept free of Foundry so it can be tested with plain Node
+ * (tools/sources.test.mjs); the runtime hands it dnd5e's index entries and pack list.
+ *
+ * Routing reads only dnd5e's own item data (type, subtype, properties), so it works on any pack.
+ */
+
+/** The tiers' rarity ceiling (#33): common everywhere, uncommon in towns, rare in cities. */
+const RARITY_ORDER = ["", "common", "uncommon", "rare"];
+const TIER_CEILING = { Village: "common", Town: "uncommon", City: "rare" };
+
+/** The packages whose packs are never scanned: ours, and all of the system's (SRD 5.1 included). */
+const OWN_PACKAGES = new Set(["merchant-presets", "dnd5e"]);
+
+/** Shop names as the stock tables spell them, to the shop ids of the shipped merchants. */
+const SHOP_KINDS = {
+  "Adventurers' Store": "adventurers-store",
+  "Alchemists & Apothecaries": "alchemist-apothecary",
+  "Arcane Store": "arcane-store",
+  "Armourer & Blacksmiths": "armourer-blacksmith",
+  "Criminal & Illicit Store": "criminal-illicit",
+  "Dock": "dock",
+  "Druidic Store": "druidic-store",
+  "Fletcher & Woodworker": "fletcher-woodworker",
+  "General Store": "general-store",
+  "Inn & Tavern": "inn-tavern",
+  "Jeweler": "jeweler",
+  "Leatherworker": "leatherworker",
+  "Musical Store": "musical-store",
+  "Stable": "stable",
+  "Tailor & Textile Store": "tailor-textile",
+  "Temple & Faith Store": "temple-faith",
+  "Tinkering Store": "tinkering-store",
+};
+
+/**
+ * An item's properties as a list, whatever shape its pack keeps them in: an array or a set as
+ * dnd5e 3.0 and later index them, an object of flags (`{mgc: true}`) before that; anything else is none.
+ */
+export function propertiesOf(entry) {
+  const properties = entry.system?.properties;
+  if (Array.isArray(properties) || properties instanceof Set) return [...properties];
+  if (properties && typeof properties === "object") return Object.keys(properties).filter(key => properties[key]);
+  return [];
+}
+
+export const isMagic = entry => propertiesOf(entry).includes("mgc");
+
+/**
+ * The shop that sells an item, from its index entry, or null when no row of #251's table matches.
+ *
+ * @param {{type: string, system?: object}} entry
+ * @returns {string|null}
+ */
+export function routeOf(entry) {
+  const sub = entry.system?.type?.value ?? "";
+  switch (entry.type) {
+    case "weapon":
+      if (sub.endsWith("M")) return "armourer-blacksmith";
+      return sub.endsWith("R") ? "fletcher-woodworker" : null;
+    case "tool":
+      return sub === "music" ? "musical-store" : null;
+    case "container":
+      return "general-store";
+    case "loot":
+      if (sub === "gem") return "jeweler";
+      return sub === "gear" || sub === "" ? (isMagic(entry) ? null : "general-store") : null;
+    case "consumable":
+    case "equipment":
+      return routeStuff(entry, sub);
+    default:
+      return null;
+  }
+}
+
+/** Wands, rods and trinkets sit under either type in dnd5e; the rest belong to one. */
+function routeStuff(entry, sub) {
+  const consumable = entry.type === "consumable";
+  switch (sub) {
+    case "wand": case "rod": return "arcane-store";
+    case "trinket": return "general-store";
+    case "ammo": return consumable ? "fletcher-woodworker" : null;
+    case "potion": return consumable ? "alchemist-apothecary" : null;
+    case "poison": return consumable ? "criminal-illicit" : null;
+    case "scroll": return consumable ? "arcane-store" : null;
+    case "food": return consumable ? "inn-tavern" : null;
+    case "light": return consumable ? null : "leatherworker";
+    case "medium": case "heavy": case "shield": return consumable ? null : "armourer-blacksmith";
+    case "ring": return consumable ? null : "jeweler";
+    case "clothing": return consumable ? null : "tailor-textile";
+    case "wondrous": return !consumable && isMagic(entry) ? "arcane-store" : null;
+    default: return null;
+  }
+}
+
+/**
+ * Why an item stays off the shelves, or null: `"srd"` (a copy of an SRD item, matched by
+ * `system.identifier`), `"unpriced"` (price 0 or missing), `"rarity"` (above what the tier sells).
+ *
+ * @param {{system?: object}} entry
+ * @param {{srdIdentifiers: Set<string>, tier: "Village"|"Town"|"City"}} ctx
+ * @returns {"srd"|"unpriced"|"rarity"|null}
+ */
+export function excluded(entry, { srdIdentifiers, tier }) {
+  const system = entry.system ?? {};
+  if (system.identifier && srdIdentifiers.has(system.identifier)) return "srd";
+  if (!(system.price?.value > 0)) return "unpriced";
+  const at = RARITY_ORDER.indexOf(system.rarity ?? "");
+  if (at < 0 || at > RARITY_ORDER.indexOf(TIER_CEILING[tier])) return "rarity";
+  return null;
+}
+
+/**
+ * The collections of the Item packs Configure Sources leaves ticked, never ours or the system's.
+ * A pack is unticked only when its value is exactly `false`; a missing key means ticked.
+ *
+ * @param {{collection: string, packageName: string, documentName: string}[]} packs
+ * @param {Record<string, boolean>} config  dnd5e's `packSourceConfiguration`
+ * @returns {string[]}
+ */
+export function scannablePacks(packs, config) {
+  return packs
+    .filter(p => p.documentName === "Item" && !OWN_PACKAGES.has(p.packageName) && config[p.collection] !== false)
+    .map(p => p.collection);
+}
+
+/**
+ * The shop id a stock table belongs to, from its name ("<Shop> (<Tier>)" or "<Shop> · Magic
+ * (<Tier>)"), or null for any other name.
+ *
+ * @param {string} name
+ * @returns {string|null}
+ */
+export function shopKindOfTable(name) {
+  const match = /^(.+?)(?: · Magic)? \((?:Village|Town|City)\)$/.exec(name);
+  return (match && SHOP_KINDS[match[1]]) || null;
+}
+
+const TIERS = ["Village", "Town", "City"];
+
+/** Stock formulas by price band, as `[upTo, [village, town, city]]` (build_srd.py's STOCK_BANDS). */
+const STOCK_BANDS = [
+  [1, ["2d6+4", "3d6+8", "4d10+20"]], [10, ["1d6+2", "2d6+4", "3d8+8"]],
+  [50, ["1d4+1", "1d6+2", "2d6+4"]], [250, ["1d2", "1d3+1", "1d4+2"]],
+  [1000, ["1d2-1", "1d2", "1d3"]], [Infinity, ["1d3-2", "1d2-1", "1d2-1"]],
+];
+
+/** Gold pieces per denomination (build_srd.py's COIN). */
+const COIN = { pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01 };
+
+/** 1 restock in N finds a magic item, by rarity as `[village, town, city]` (MAGIC_ODDS). */
+const MAGIC_ODDS = { common: [4, 3, 2], uncommon: [null, 6, 4], rare: [null, null, 10] };
+
+/** Lines a restock may add: mundane and magic, as `[village, town, city]`. */
+const SLOTS = { restock: [2, 4, 6], magic: [1, 2, 3] };
+
+function tierIndex(tier) {
+  const at = TIERS.indexOf(tier);
+  if (at < 0) throw new Error(`Unknown shop tier: ${tier}`);
+  return at;
+}
+
+/** The stock formula for an item worth `gp`, as the shipped shops price their lines. */
+export function bandFormula(gp, tier) {
+  const at = tierIndex(tier);
+  return STOCK_BANDS.find(([under]) => gp < under)[1][at];
+}
+
+/** N for a magic find of this rarity at this tier, or null where no shop of that size stocks it. */
+export function rareOdds(rarity, tier) {
+  return MAGIC_ODDS[rarity]?.[tierIndex(tier)] ?? null;
+}
+
+/** A dnd5e price in gold pieces, or null when the value is not a non-negative number or the coin is unknown. */
+export function priceGp(price) {
+  const value = price?.value;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const denomination = price.denomination;
+  return Object.hasOwn(COIN, denomination) ? value * COIN[denomination] : null;
+}
+
+/** mulberry32 seeded from a string hash (FNV-1a), so a seed always draws the same lines. */
+function seeded(seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
+ * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
+ * and stops at the cap, a find being one copy.
+ *
+ * @param {{uuid: string, price: {value: number, denomination: string}, rarity: string}[]} candidates
+ * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null}} opts
+ * @returns {{uuid: string, formula: string}[]}
+ */
+export function sampleSources(candidates, { tier, clock, seed, formula }) {
+  const cap = SLOTS[clock]?.[tierIndex(tier)];
+  if (cap === undefined) throw new Error(`Unknown stock clock: ${clock}`);
+  const rand = seeded(seed);
+  const order = [...candidates];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const lines = [];
+  for (const c of order) {
+    if (lines.length >= cap) break;
+    if (clock === "magic") {
+      const odds = rareOdds(c.rarity, tier);
+      if (!odds || Math.floor(rand() * odds) !== 0) continue;
+      lines.push({ uuid: c.uuid, formula: "1" });
+    } else {
+      const gp = priceGp(c.price);
+      if (gp === null) continue;
+      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(gp, tier) });
+    }
+  }
+  return lines;
+}
+
+/**
+ * What one line of a shop's curated stock table becomes under Configure Sources: kept when its pack
+ * is ticked (or is not a compendium at all), else the same item reprinted in a ticked pack (same
+ * document id and type, then the same identifier and type, first pack by collection id), else
+ * dropped. Only the system's lines are reprinted: an unticked line of ours (or another module's)
+ * is dropped, though many of our goods carry an SRD identifier (a Breastplate +1 is a breastplate). A line whose document is missing from a ticked pack is left `as-is` for the runtime.
+ *
+ * @param {string} uuid  the line's `documentUuid`
+ * @param {{type: string, identifier: string}} original  the line's own item, read from its document
+ * @param {{ticked: (collection: string) => boolean, indexes: Map<string, {id: string, type: string, identifier: string, uuid: string}[]>}} sources
+ *   `indexes` covers the ticked packs only
+ * @returns {{status: "as-is"|"reprint"|"dropped", uuid?: string, pack?: string}}
+ */
+export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
+  const match = /^Compendium\.(.+)\.Item\.([^.]+)$/.exec(uuid);
+  if (!match) return { status: "as-is", uuid };
+  const [, pack, id] = match;
+  if (ticked(pack)) return { status: "as-is", uuid };
+  if (!pack.startsWith("dnd5e.")) return { status: "dropped", pack };
+  const others = [...indexes].filter(([collection]) => collection !== pack).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const find = test => {
+    for (const [, entries] of others) {
+      const hit = entries.find(e => e.type === type && test(e));
+      if (hit) return { status: "reprint", uuid: hit.uuid };
+    }
+    return null;
+  };
+  return find(e => e.id === id) ?? (identifier ? find(e => e.identifier === identifier) : null) ?? { status: "dropped", pack };
+}
+
+/**
+ * The setting's value to write on this world's first load with it (#251): off where shops are
+ * already trading, so an upgrade doesn't start adding other packs' items unasked; null leaves the
+ * default (on), or a value the GM already chose.
+ *
+ * @param {boolean} stored     Whether the world's settings storage already holds one.
+ * @param {boolean} hasShops   Whether the world already holds a shop.
+ * @returns {false|null}
+ */
+export function planSourcesDefault(stored, hasShops) {
+  return !stored && hasShops ? false : null;
+}

@@ -148,6 +148,9 @@ const restockShape = (table, required = []) => shape({
     for (const [id, f] of Object.entries(v)) formula(f, `${path}.${id}`, errors);
   },
   default: nullOr(formula),
+  // #251: the formula every good drawn from the GM's ticked sources rolls; absent, like null, rolls
+  // each good's own price band
+  sources: nullOr(formula),
   onOpen: bool,
   every: (v, path, errors) => {
     if (v === "never" || isInt(v, 1, Infinity)) return;

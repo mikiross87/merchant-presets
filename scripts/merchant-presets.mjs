@@ -21,6 +21,9 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
+import { excluded, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
+import { onPresetTable } from "./shop-settings.mjs";
+import { shopFrom, validateShop } from "./schema.mjs";
 import {
   adoptDrawn, clockOf, dropsNewMark, dueRestock, initialSchedule, intervalOf, isOpen, isItemLine, lineMemory, openSecondsPerDay, openSpansByDay, planRestock,
   CLOCK_FLAGS, magicKey, moveToMagic, quantityFormula, restockStockFlags, rolledCount, scheduleNext, secondsPerDay
@@ -286,6 +289,116 @@ async function lineNames(table) {
   return names;
 }
 
+/* ------------------------------------------------------- your sources (#251) */
+
+/** The index fields routing, filtering and sampling read off a source's items. */
+const SOURCE_FIELDS = ["system.type", "system.price", "system.rarity", "system.properties", "system.identifier", "system.quantity"];
+const SOURCES_SETTING = "dnd5e.packSourceConfiguration";
+
+/** The ticked packs' indexes, read once a session: per shop, loading them took seconds a shop (#105). */
+let sourceCache = null;
+/** Shops already warned this session that dropped lines left their shelf empty: once each. */
+const emptyWarned = new Set();
+
+// Configure Sources changed: the next restock reads the ticked packs afresh, and the bundles follow
+// the boxes, as they follow the setting itself. A world setting is a Setting document, created at
+// its first write and updated after.
+for (const hook of ["createSetting", "updateSetting"]) {
+  Hooks.on(hook, setting => {
+    if (setting.key === SOURCES_SETTING) sourceCache = null;
+    if (setting.key === SOURCES_SETTING || setting.key === `${MODULE}.stockFromSources`) {
+      loadBundles().catch(err => console.error(`${MODULE} | could not index the Item packs' bundles`, err));
+    }
+  });
+}
+
+/**
+ * Every Item pack Configure Sources leaves ticked (never ours or the system's), indexed, with the
+ * SRD's identifiers to keep its reprints out. Read on first use, kept until Configure Sources changes.
+ *
+ * @returns {Promise<{config: object, packs: Map<string, {label: string, entries: object[]}>, srdIdentifiers: Set<string>}>}
+ */
+function sourceIndex() {
+  sourceCache ??= readSources().catch(err => { sourceCache = null; throw err; });
+  return sourceCache;
+}
+
+/** The collections of the Item packs Configure Sources leaves ticked, never ours or the system's. */
+function tickedSources(config) {
+  const all = [...(game.packs ?? [])];
+  return scannablePacks(all.map(p => ({ collection: p.collection, packageName: p.metadata?.packageName, documentName: p.documentName })), config);
+}
+
+async function readSources() {
+  const config = game.settings.get("dnd5e", "packSourceConfiguration") ?? {};
+  const packs = new Map();
+  for (const collection of tickedSources(config)) {
+    const pack = game.packs.get(collection);
+    // One pack that can't be read is left out, rather than holding up every shop's restock.
+    let index;
+    try { index = await pack.getIndex({ fields: SOURCE_FIELDS }); }
+    catch (err) { console.warn(`${MODULE} | could not read the index of ${collection}; its goods are left out`, err); continue; }
+    // dnd5e's index may hand `system.properties` back as an array or a set, and a pack made before
+    // dnd5e 3.0 as an object of flags: each becomes an array, so one old pack never stops a restock.
+    const entries = [...index].map(e => ({ ...e, system: { ...e.system, properties: propertiesOf(e) } }));
+    packs.set(collection, { label: pack.metadata?.label ?? collection, entries });
+  }
+  const srd = game.packs.get("dnd5e.equipment24");
+  const srdIndex = srd ? await srd.getIndex({ fields: ["system.identifier"] }) : [];
+  const srdIdentifiers = new Set([...srdIndex].map(e => e.system?.identifier).filter(Boolean));
+  return { config, packs, srdIdentifiers };
+}
+
+/**
+ * Whether `actor`'s `clock` takes part in stocking from the sources, the setting aside: a reroll
+ * clock (a top-up one never takes goods away, so sourced ones would pile up) on a shop's table
+ * that is still its preset's, whatever formulas the GM edited (`onPresetTable`; a GM's own table
+ * is theirs to curate). The preset is the merchant the shop was made from (shop-sheet.mjs
+ * `#preset`). Returns the shop kind its table names, or null.
+ */
+async function sourcingKind(actor, shop, clock, config, table) {
+  if (config.mode !== "reroll") return null;
+  const kind = shopKindOfTable(table.name ?? "");
+  if (!kind) return null;
+  const uuid = shop.source ?? actor._stats?.compendiumSource;
+  const merchant = uuid ? await Promise.resolve(fromUuid(uuid)).catch(() => null) : null;
+  const raw = merchant?.flags?.[MODULE]?.shop;
+  const preset = raw && validateShop(raw).ok ? shopFrom(raw) : null;
+  return onPresetTable(config, preset, clock) ? kind : null;
+}
+
+/** What a restock of `actor`'s `clock` takes from the sources, or null when it takes nothing (the setting off, or see `sourcingKind`). */
+async function sourcesFor(actor, shop, clock, config, table, seed) {
+  if (!game.settings.get(MODULE, "stockFromSources")) return null;
+  const kind = await sourcingKind(actor, shop, clock, config, table);
+  if (!kind) return null;
+  return { kind, clock, tier: shop.tier, seed, index: await sourceIndex() };
+}
+
+/**
+ * The goods from the sources a shop of `kind` sells on this clock: routed to it, not left out, and
+ * magic for the magic clock, mundane for the everyday one, each with its pack's label.
+ */
+function sourcedCandidates({ kind, clock, tier, index }) {
+  const candidates = [];
+  for (const { label, entries } of index.packs.values()) {
+    for (const entry of entries) {
+      if (routeOf(entry) !== kind || excluded(entry, { srdIdentifiers: index.srdIdentifiers, tier })) continue;
+      if (isMagic(entry) !== (clock === "magic")) continue;
+      candidates.push({ uuid: entry.uuid, name: entry.name, price: entry.system?.price, rarity: entry.system?.rarity ?? "", magic: isMagic(entry), label });
+    }
+  }
+  return candidates;
+}
+
+/** A drawn document as the shelf takes it: copied whole, its compendium source recorded as an import would. */
+async function drawOf(doc, uuid, formula) {
+  const data = doc.toObject();
+  // A world item that already records where it came from keeps that source (#135 review).
+  data._stats = { ...data._stats, compendiumSource: data._stats?.compendiumSource ?? doc.uuid ?? uuid };
+  return { name: doc.name, data, quantity: await rollStock(formula) };
+}
+
 /**
  * This restock's draw from a shop's stock table: each line's document, with
  * its compendium source recorded as an import would (stacking, the shelf match
@@ -294,21 +407,55 @@ async function lineNames(table) {
  * found (the SRD pack not loaded, a world item deleted): a reroll would delete
  * that line's drawn copy and have nothing to replace it with, so the whole
  * restock waits for the table to resolve (#135 review).
+ *
+ * With `sources` (`sourcesFor`, #251), a line whose pack Configure Sources leaves unticked draws a
+ * ticked book's reprint, or is dropped; then the sample drawn from the sources joins the draw. What
+ * it took is noted on `sources.sourced` (`{count, packs, dropped}`) for Settings to show: the sourced
+ * goods that reach the shelf (in stock, and not named like a good drawn before it, which wins the
+ * shelf, schedule.mjs `dedupedByName`) and their packs' labels. A sourced good whose document has
+ * gone is simply left out: it never holds a restock up.
  */
-async function drawsFor(table, restock) {
+async function drawsFor(table, restock, sources = null) {
   const draws = [];
+  const dropped = [];
+  const ticked = collection => sources.index.config[collection] !== false;
+  const indexes = sources && new Map([...sources.index.packs].map(([collection, { entries }]) =>
+    [collection, entries.map(e => ({ id: e._id, type: e.type, identifier: e.system?.identifier ?? "", uuid: e.uuid }))]));
   for (const result of table.results ?? []) {
     if (!isItemLine(result)) continue;
-    const doc = await fromUuid(result.documentUuid).catch(() => null);
+    const id = result.id ?? result._id;
+    let uuid = result.documentUuid;
+    const pack = /^Compendium\.(.+)\.Item\.[^.]+$/.exec(uuid)?.[1];
+    if (sources && pack && !ticked(pack)) {
+      // Configure Sources doesn't stop fromUuid, so the line's own item still says what it is.
+      const own = await fromUuid(uuid).catch(() => null);
+      const line = resolveLine(uuid, { type: own?.type, identifier: own?.system?.identifier ?? "" }, { ticked, indexes });
+      if (line.status === "dropped") { dropped.push(id); continue; }
+      uuid = line.uuid;
+    }
+    const doc = await fromUuid(uuid).catch(() => null);
     if (!doc) {
       console.warn(`${MODULE} | stock table "${table.name}": no document for "${result.name}"; restock skipped`);
       return null;
     }
-    const data = doc.toObject();
-    // A world item that already records where it came from keeps that source (#135 review).
-    data._stats = { ...data._stats, compendiumSource: data._stats?.compendiumSource ?? doc.uuid ?? result.documentUuid };
-    draws.push({ name: doc.name, data, quantity: await rollStock(quantityFormula(restock, result.id ?? result._id)) });
+    draws.push(await drawOf(doc, uuid, quantityFormula(restock, id)));
   }
+  if (!sources) return draws;
+  const candidates = sourcedCandidates(sources);
+  const labels = new Map(candidates.map(c => [c.uuid, c.label]));
+  const lines = sampleSources(candidates, { tier: sources.tier, clock: sources.clock, seed: sources.seed, formula: restock.sources ?? null });
+  const names = new Set(draws.map(d => d.name));
+  let count = 0;
+  const packs = new Set();
+  for (const line of lines) {
+    const doc = await fromUuid(line.uuid).catch(() => null);
+    if (!doc) continue;
+    const draw = await drawOf(doc, line.uuid, line.formula);
+    if (!names.has(draw.name) && draw.quantity > 0) { count++; packs.add(labels.get(line.uuid)); }
+    names.add(draw.name);
+    draws.push(draw);
+  }
+  sources.sourced = { count, packs: [...packs].sort(), dropped };
   return draws;
 }
 
@@ -416,6 +563,37 @@ function restock(actor, options = {}) {
   });
 }
 
+/**
+ * Turning *Shops stock from your sources* on offers to restock every shop now (#251): a shop
+ * dropped from the pack carries its shipped SRD copies until its first restock. `onChange` runs on
+ * every client, so only the GM who flipped it is asked (`userId` is the writer); it fires only on
+ * a real change, so `value` true is off to on. Each clock that takes part (`sourcingKind`)
+ * restocks in turn, as "Restock now" does, on the claiming tab's trade queue; the others are left
+ * as they are.
+ *
+ * @param {boolean} value  the setting's new value
+ * @param {string} userId  the user who changed it
+ */
+async function offerSourcesRestock(value, userId) {
+  if (!value || !game.user.isGM || userId !== game.user.id) return;
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "MERCHANT_PRESETS.Sources.Setting.Name" },
+    content: `<p>${game.i18n.localize("MERCHANT_PRESETS.Sources.RestockNow")}</p>`,
+    rejectClose: false
+  });
+  if (!yes) return;
+  for (const actor of game.actors) {
+    const shop = safeShopOf(actor);
+    if (!shop) continue;
+    for (const clock of clocksOf(shop)) {
+      const config = clockOf(shop, clock);
+      const table = config?.table ? await Promise.resolve(fromUuid(config.table)).catch(() => null) : null;
+      if (!table || !await sourcingKind(actor, shop, clock, config, table)) continue;
+      await requestRestock(actor, { clock }).catch(err => console.error(`${MODULE} | restock of "${actor.name}" failed`, err));
+    }
+  }
+}
+
 /** Restock every clock a shop has (#234), the everyday one first: what arriving in the world rolls. */
 async function restockAll(actor, restockWith = restockNow) {
   let restocked = null;
@@ -453,8 +631,13 @@ async function restockNow(actor, { at = game.time.worldTime, clock = "restock" }
   const drawnBy = drawnKey(shelf, clock);
 
   const items = actor.items.map(i => i.toObject());
-  const draws = await drawsFor(table, config);
+  const sources = await sourcesFor(actor, shop, clock, config, table, `${shelf}/${at}`);
+  const draws = await drawsFor(table, config, sources);
   if (!draws) return null;
+  if (sources && !draws.length && sources.sourced.dropped.length && !emptyWarned.has(actor.uuid)) {
+    emptyWarned.add(actor.uuid);
+    ui.notifications.warn(game.i18n.localize("MERCHANT_PRESETS.Sources.EmptyShop", { shop: actor.name }));
+  }
   const record = actor.flags?.[MODULE]?.itemFlags ?? {};
   // What the shelf says of each line now, over what it said at earlier restocks: a line that
   // left the shelf comes back with the GM's settings (schedule.mjs `lineMemory`).
@@ -483,6 +666,8 @@ async function restockNow(actor, { at = game.time.worldTime, clock = "restock" }
   await actor.update({
     ...(plan.currency != null ? { "system.currency.gp": plan.currency } : {}),
     [`flags.${MODULE}.${CLOCK_FLAGS[clock].last}`]: at,
+    // What came from the sources (#251), for Settings → Restock to show.
+    ...(sources ? { [`flags.${MODULE}.sourced.${clock}`]: sources.sourced } : {}),
     ...(markNew && plan.fresh ? { [`flags.${MODULE}.restockedAt`]: at } : {})
   });
   await syncStockWeight(actor);        // the shelf and the till have both just moved
@@ -1106,12 +1291,16 @@ const claimTrades = () => game.user.setFlag(MODULE, "tradeTab", thisTab());
 /**
  * Index every dnd5e Item pack by `system.quantity`, so `bundleOf` can read a
  * good's bundle off its compendium source without an async fetch: the SRD's
- * Arrows are 20 for 1 gp with no bundle flag of ours anywhere.
+ * Arrows are 20 for 1 gp with no bundle flag of ours anywhere. With the shops
+ * stocking from the sources (#251), the ticked packs too, so a book's reprint
+ * of them is a bundle of 20 as well; with that off, no other pack's goods change.
  */
 async function loadBundles() {
   const quantities = new Map();
+  const sources = game.settings.get(MODULE, "stockFromSources")
+    ? new Set(tickedSources(game.settings.get("dnd5e", "packSourceConfiguration") ?? {})) : new Set();
   for (const pack of game.packs ?? []) {
-    if (pack.metadata?.packageName !== "dnd5e" || pack.documentName !== "Item") continue;
+    if (pack.documentName !== "Item" || (pack.metadata?.packageName !== "dnd5e" && !sources.has(pack.collection))) continue;
     const index = await pack.getIndex({ fields: ["system.quantity"] });
     for (const entry of index) if (entry.system?.quantity > 1) quantities.set(entry.uuid, entry.system.quantity);
   }
@@ -1571,7 +1760,7 @@ function registerTradeDesk() {
       lastAliveAt = Date.now();
     }
   });
-  loadBundles().catch(err => console.error(`${MODULE} | could not index the dnd5e packs' bundles`, err));
+  loadBundles().catch(err => console.error(`${MODULE} | could not index the Item packs' bundles`, err));
   if (!game.user.isGM) return;
 
   const reclaim = () => claimTrades().catch(err => console.error(`${MODULE} | could not claim trades for this tab`, err));
@@ -1784,6 +1973,20 @@ async function applyCustomersDefault() {
   const value = planCustomersDefault(stored, game.actors.some(a => a.flags?.[MODULE]?.shop || a.flags?.[MODULE]?.itemFlags));
   if (value !== null) await game.settings.set(MODULE, "otherCustomers", value);
   await game.settings.set(MODULE, "otherCustomersDecided", true);
+}
+
+/**
+ * Stock from sources is on in a new world and off where shops are already trading (#251): their
+ * shelves shouldn't start taking other packs' items on an upgrade nobody asked for. Decided once.
+ * Writing false here doesn't open the turn-on prompt, which only a change to true does.
+ */
+async function applySourcesDefault() {
+  if (game.settings.get(MODULE, "stockFromSourcesDecided")) return;
+  const key = `${MODULE}.stockFromSources`;
+  const stored = !!game.settings.storage.get("world").find(s => s.key === key);
+  const value = planSourcesDefault(stored, game.actors.some(a => a.flags?.[MODULE]?.shop || a.flags?.[MODULE]?.itemFlags));
+  if (value !== null) await game.settings.set(MODULE, "stockFromSources", value);
+  await game.settings.set(MODULE, "stockFromSourcesDecided", true);
 }
 
 /* -------------------------------------------------------- setting up a shop */
@@ -2039,6 +2242,22 @@ Hooks.once("init", () => {
     config: true,
     type: Boolean,
     default: true
+  });
+
+  // #251: on in a new world, off where shops already trade (`applySourcesDefault`); read at each restock (`sourcesFor`).
+  game.settings.register(MODULE, "stockFromSources", {
+    name: "MERCHANT_PRESETS.Sources.Setting.Name",
+    hint: "MERCHANT_PRESETS.Sources.Setting.Hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (value, options, userId) => offerSourcesRestock(value, userId)
+  });
+
+  // Whether the stockFromSources default (#251) has been decided: once, at this world's first load with it.
+  game.settings.register(MODULE, "stockFromSourcesDecided", {
+    scope: "world", config: false, type: Boolean, default: false
   });
 
   game.settings.register(MODULE, "otherCustomers", {
@@ -2306,6 +2525,10 @@ Hooks.once("ready", async () => {
   // by anything that follows, so a failed write only leaves the decision to the next load.
   try { await applyCustomersDefault(); }
   catch (err) { console.error(`${MODULE} | could not apply the other customers default`, err); }
+
+  // And the stock from sources one (#251), the same way.
+  try { await applySourcesDefault(); }
+  catch (err) { console.error(`${MODULE} | could not apply the stock from sources default`, err); }
 
   // A GM's arriving shop is taken in on one tab: the active GM's claiming tab, whichever GM brought
   // it, where setups, trades and the scheduled restocks run on one queue. Anywhere else, two tabs,

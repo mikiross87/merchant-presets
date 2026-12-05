@@ -16,7 +16,7 @@
 import { effectiveRates, itemPriceCp, payExact, totalCp } from "./pricing.mjs";
 import { mealsFeed, NUTRITION_MODULE } from "./nutrition.mjs";
 import { SHOP_DEFAULTS, STOCK_DEFAULTS, shopFrom, validateShop } from "./schema.mjs";
-import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, everyChoice, hoursSamples, openMinutes, percentOf, quantityRows, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
+import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, everyChoice, hoursSamples, onPresetTable, openMinutes, percentOf, quantityRows, sourcesRow, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
 import { TIERS, tierOf } from "./shop.mjs";
 import { worldTerms } from "./trade-desk.mjs";
 import { activeDeal } from "./deals.mjs";
@@ -525,6 +525,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
       restockClock: ShopSheet.#onRestockClock,
       resetToPreset: ShopSheet.#onResetToPreset,
       openTable: ShopSheet.#onOpenTable,
+      configureSources: ShopSheet.#onConfigureSources,
       resetTable: ShopSheet.#onResetTable,
       openCustomersTable: ShopSheet.#onOpenCustomersTable,
       resetCustomersTable: ShopSheet.#onResetCustomersTable,
@@ -1966,6 +1967,10 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const table = config.table ? await Promise.resolve(fromUuid(config.table)).catch(() => null) : null;
     // The lines a restock rolls a quantity for, in table order (#190, design HKGIx).
     const lines = table ? [...(table.results ?? [])].filter(isItemLine).map(r => ({ id: r.id ?? r._id, name: r.name || r.text || r.description || "" })) : [];
+    // From your sources (#251, band 24): only on a reroll clock still on its preset's table, as the restock treats it.
+    const sourced = actor.flags?.[MODULE]?.sourced?.[clock];
+    const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"), clock,
+      preset: config.mode === "reroll" && onPresetTable(config, preset, clock) });
     const { chip, formula } = everyChoice(config);
     // As the schedule's pills name it ("7 days"): the preset line (design aaJcp).
     // A dice formula in days too: "3d6+14 days" (#234, design wtrSi).
@@ -2074,11 +2079,13 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
         tables: this.#tableChoices(config, preset ? clockOf(preset, clock) : null),
         canResetTable: !!preset?.[clock] && !tableIsPreset(config, clockOf(preset, clock)),
         // Striped by place, so a line's refusal (design U9Jt8Z) shares its stripe.
-        quantities: quantityRows(lines, config).map((row, i) => {
+        quantities: quantityRows(lines, config, sourcesLine ? new Set(sourced?.dropped ?? []) : undefined).map((row, i) => {
           const refused = this._refused.get(`quantity:${row.id}`);
           return { ...row, key: row.name.toLocaleLowerCase(), alt: i % 2 === 1,
             value: refused?.value ?? row.value, refused: refused?.message ?? null };
         }),
+        sources: sourcesLine && { ...sourcesLine, packNames: sourcesLine.packs.join(" · "), value: this._refused.get("sourcesQuantity")?.value ?? sourcesLine.value,
+          refused: this._refused.get("sourcesQuantity")?.message ?? null },
         newLines: this._refused.get("defaultQuantity")?.value ?? config.default ?? "",
         newLinesRefused: this._refused.get("defaultQuantity")?.message ?? null,
         find: this._quantityFilter ?? "",
@@ -2338,6 +2345,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
       // #190: a line's formula, blank putting the preset's back; New lines; another table.
       quantity: async shop => ({ op, id: control.dataset.id, formula: value, preset: await this.#presetShop(shop) }),
       defaultQuantity: () => ({ op, formula: value }),
+      sourcesQuantity: () => ({ op, formula: value }),
       table: () => this.#tableChange(value),
       customersTable: () => this.#customersTableChange(value)
     }[op];
@@ -2350,7 +2358,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     // Refused, the field keeps what was typed and says why (design U9Jt8Z); left with one that
     // rolls, or blank, the mark goes.
     const typed = value.trim();
-    const formulaField = op === "quantity" ? `quantity:${control.dataset.id}` : op === "defaultQuantity" || op === "every" ? op : null;
+    const formulaField = op === "quantity" ? `quantity:${control.dataset.id}` : op === "defaultQuantity" || op === "sourcesQuantity" || op === "every" ? op : null;
     const rolls = formulaField && (op !== "every" || (!/^\d+$/.test(typed) && typed !== "never"));
     if (rolls && typed && !rollsACount(typed)) {
       this._refused.set(formulaField, { value: typed,
@@ -2889,6 +2897,16 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const uuid = clockOf(shop, this.#restockClockOf(shop))?.table;
     const table = uuid ? await Promise.resolve(fromUuid(uuid)).catch(() => null) : null;
     table?.sheet?.render(true);
+  }
+
+  /**
+   * dnd5e's own Configure Sources dialog (#251), the one its Compendium Browser and settings menu
+   * open: `CompendiumBrowserSettingsConfig`, in `dnd5e.applications.settings` since 5.x. A dnd5e
+   * without it opens nothing; the button is still there, the sources just stay as they were.
+   */
+  static #onConfigureSources() {
+    const Config = globalThis.dnd5e?.applications?.settings?.CompendiumBrowserSettingsConfig;
+    if (Config) new Config().render({ force: true });
   }
 
   /* -------------------------------------------------------------- header button */

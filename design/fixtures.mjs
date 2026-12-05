@@ -229,7 +229,7 @@ const ROWS = { Longsword: 7, Handaxe: 11, Javelin: 21, "Longsword +1": 1, Breast
  * size on `tab`, and `then` (an in-page statement, `app` in scope) run after it renders. `from`
  * (an in-page expression) is the shop, when it isn't the world actor called `name`.
  */
-const openShop = ({ tab = "buy", before = "", basket = [], sellBasket = [], then = "", size = null, root = "app.id", hour = 10, autoRestock = false, clock = "auto", coin = "finite", name = SHOP, from = null, customers = "off", day = null } = {}) => `async ({ theme, width, height }) => {
+const openShop = ({ tab = "buy", before = "", basket = [], sellBasket = [], then = "", size = null, root = "app.id", hour = 10, autoRestock = false, clock = "auto", coin = "finite", name = SHOP, from = null, customers = "off", day = null, sources = false } = {}) => `async ({ theme, width, height }) => {
   ${size ? `width = ${size.width}; height = ${size.height};` : ""}
   // The frame's hour on the 14th of Mirtul, and the world's restock switch (the GM's frames set them).
   if (game.user.isGM) {
@@ -257,6 +257,17 @@ const openShop = ({ tab = "buy", before = "", basket = [], sellBasket = [], then
     // as drawn from the shipped Town table. No frame sees a day an earlier one kept. The day is the
     // shipped one with that multiplier and no boosts, named and described from its data (#249).
     await game.settings.set("merchant-presets", "otherCustomers", ${JSON.stringify(customers)});
+    // Stock from your sources (#251): on in band 24 only. Turning it on asks to restock every shop;
+    // No, so the shelf stays as setup drew it.
+    if (game.settings.get("merchant-presets", "stockFromSources") !== ${sources}) {
+      await game.settings.set("merchant-presets", "stockFromSources", ${sources});
+      const title = game.i18n.localize("MERCHANT_PRESETS.Sources.Setting.Name");
+      for (let t = 0; ${sources} && t < 40; t++) {
+        const ask = [...foundry.applications.instances.values()].find(a => a.constructor.name === "DialogV2" && a.title === title);
+        if (ask) { ask.element.querySelector('[data-action="no"]').click(); break; }
+        await new Promise(r => setTimeout(r, 100));
+      }
+    }
     await smith.update({ "flags.merchant-presets.customers": ${day ? `await (async () => {
       const pack = game.packs.get("merchant-presets.stock");
       const index = await pack.getIndex({ fields: ["flags.merchant-presets.tradeDays"] });
@@ -383,8 +394,7 @@ const refusedTab = ownTable(`
  * at 7:00 and is next due on the 19th; this morning's everyday restock is fresh. On the shelf are
  * the Longsword +1 and Dagger +1 it brought (New) and a Shield +1 that was there before.
  */
-const magicTab = openShop({ tab: "settings", autoRestock: true,
-  before: withoutDeals + restocked(0) + `await shop.update({ "flags.merchant-presets.schedule": { lastRestock: ${opening(0)}, dueAt: ${opening(-7)}, every: 7 },
+const magicShelf = withoutDeals + restocked(0) + `await shop.update({ "flags.merchant-presets.schedule": { lastRestock: ${opening(0)}, dueAt: ${opening(-7)}, every: 7 },
     "flags.merchant-presets.magicSchedule": { lastRestock: ${opening(12)}, dueAt: ${opening(-5)}, every: "3d6+14" },
     "flags.merchant-presets.magicLastRestockAt": ${opening(12)} });
   const pack = game.packs.get("merchant-presets.merchants");
@@ -396,11 +406,57 @@ const magicTab = openShop({ tab: "settings", autoRestock: true,
     return foundry.utils.mergeObject(line, { sort, "system.quantity": 1, "flags.merchant-presets": { drawn: magic, newAt, fixtureExtra: true } });
   }));
   await shop.items.getName("Longsword +1").update({ "flags.merchant-presets.newAt": ${opening(0)} });
-  shop.sheet._settingsSection = "restock";`,
-  then: `app.element.querySelector('.mp-nav-link[data-section="restock"]').click();
+  shop.sheet._settingsSection = "restock";`;
+/** Settings → Restock, switched to Magic. */
+const toMagic = `app.element.querySelector('.mp-nav-link[data-section="restock"]').click();
   await new Promise(r => setTimeout(r, 400));
   app.element.querySelector('[data-action="restockClock"][data-clock="magic"]').click();
-  await new Promise(r => setTimeout(r, 600));` });
+  await new Promise(r => setTimeout(r, 600));`;
+const magicTab = openShop({ tab: "settings", autoRestock: true, before: magicShelf, then: toMagic });
+/**
+ * Band 24 (#251, design XxxBG): Restock with the world stocking from its sources. Two world Item
+ * packs, "Homebrew Armoury" and "Homebrew Trinkets" (made here if absent, a homebrew good in each),
+ * ticked in Configure Sources; the sourced goods roll 1d4 each. The last restock's record says 12
+ * goods came from both packs and the Bell line dropped: a Town restock draws at most 4, and only an
+ * unticked SRD drops a line, which would drop every other line too, so the record is written as the
+ * frame draws it.
+ */
+const SOURCE_PACKS = [["Homebrew Armoury", "homebrew-armoury", { name: "Ironwood Glaive", type: "weapon",
+  system: { type: { value: "martialM" }, price: { value: 15, denomination: "gp" } } }],
+["Homebrew Trinkets", "homebrew-trinkets", { name: "Brass Whistle Charm", type: "equipment",
+  system: { type: { value: "trinket" }, price: { value: 2, denomination: "gp" } } }]];
+/** Ticks SOURCE_PACKS in Configure Sources, making each if absent (an in-page statement). */
+const tickSources = `const Packs = foundry.documents.collections.CompendiumCollection;
+  const ticked = foundry.utils.deepClone(game.settings.get("dnd5e", "packSourceConfiguration") ?? {});
+  for (const [label, name, item] of ${JSON.stringify(SOURCE_PACKS)}) {
+    let pack = game.packs.get(\`world.\${name}\`);
+    if (!pack) {
+      pack = await Packs.createCompendium({ type: "Item", label, name });
+      await Item.create(item, { pack: pack.collection });
+    }
+    ticked[pack.collection] = true;
+  }
+  await game.settings.set("dnd5e", "packSourceConfiguration", ticked);`;
+const sourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
+  before: withoutDeals + restocked(0) + newBadges(true) + `await shop.update({ "flags.merchant-presets.schedule": { lastRestock: ${opening(0)}, dueAt: ${opening(-7)}, every: 7 } });
+  ${tickSources}
+  const bell = (await fromUuid(shop.flags["merchant-presets"].shop.restock.table)).results.find(r => r.name === "Bell");
+  await shop.update({ "flags.merchant-presets.shop.restock.sources": "1d4",
+    "flags.merchant-presets.sourced.restock": _replace({ count: 12, packs: ${JSON.stringify(SOURCE_PACKS.map(([label]) => label))}, dropped: [bell.id] }) });
+  shop.sheet._settingsSection = "restock";`,
+  then: `app.element.querySelector('.mp-nav-link[data-section="restock"]').click();` });
+/**
+ * Band 24's Magic side (#251, design AOQGD): band 22's magic shelf with the world stocking from its
+ * sources. The magic clock's last restock drew 2 goods from Homebrew Armoury and dropped the
+ * Shortsword +1 line; neither homebrew good is magic and only an unticked SRD drops a line, so the
+ * record is written as the frame draws it.
+ */
+const magicSourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
+  before: magicShelf + `
+  ${tickSources}
+  const shortsword = (await fromUuid(shop.flags["merchant-presets"].shop.magic.table)).results.find(r => r.name === "Shortsword +1");
+  await shop.update({ "flags.merchant-presets.sourced.magic": _replace({ count: 2, packs: ["Homebrew Armoury"], dropped: [shortsword.id] }) });`,
+  then: toMagic });
 /** The Storefront's bill: the frames' three lines. The player's frame can't clear deals; a GM frame run first does. */
 const BASKET = [["Longsword", 1], ["Handaxe", 2], ["Javelin", 10]];
 const storefront = openShop({ before: withoutDeals + restocked(0) + newBadges(true), basket: BASKET });
@@ -840,5 +896,9 @@ export const FRAMES = {
   E6jfnh: frame("20 Settings (GM) · Customers, off — Light", "light", 920, 849, "Gamemaster", customersTab("off")),
   anMLG: frame("20 Settings (GM) · Customers, off — Dark", "dark", 920, 849, "Gamemaster", customersTab("off")),
   IS2fO: frame("20 Storefront · Today's trade — Light", "light", 920, 769, "Gamemaster", storefrontDay),
-  p59mX: frame("20 Storefront · Today's trade — Dark", "dark", 920, 769, "Gamemaster", storefrontDay)
+  p59mX: frame("20 Storefront · Today's trade — Dark", "dark", 920, 769, "Gamemaster", storefrontDay),
+  XxxBG: frame("24 Settings (GM) · Restock, your sources — Light", "light", 920, 849, "Gamemaster", sourcesTab),
+  gI6cP: frame("24 Settings (GM) · Restock, your sources — Dark", "dark", 920, 849, "Gamemaster", sourcesTab),
+  AOQGD: frame("24 Settings (GM) · Restock, your sources, magic — Light", "light", 920, 849, "Gamemaster", magicSourcesTab),
+  K2uMrf: frame("24 Settings (GM) · Restock, your sources, magic — Dark", "dark", 920, 849, "Gamemaster", magicSourcesTab)
 };
