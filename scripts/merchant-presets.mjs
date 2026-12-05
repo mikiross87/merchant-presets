@@ -21,7 +21,7 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
-import { excluded, isMagic, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
+import { excluded, isMagic, planSourcesDefault, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
 import { tableIsPreset } from "./shop-settings.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import {
@@ -1964,6 +1964,20 @@ async function applyCustomersDefault() {
   await game.settings.set(MODULE, "otherCustomersDecided", true);
 }
 
+/**
+ * Stock from sources is on in a new world and off where shops are already trading (#251): their
+ * shelves shouldn't start taking other packs' items on an upgrade nobody asked for. Decided once.
+ * Writing false here doesn't open the turn-on prompt, which only a change to true does.
+ */
+async function applySourcesDefault() {
+  if (game.settings.get(MODULE, "stockFromSourcesDecided")) return;
+  const key = `${MODULE}.stockFromSources`;
+  const stored = !!game.settings.storage.get("world").find(s => s.key === key);
+  const value = planSourcesDefault(stored, game.actors.some(a => a.flags?.[MODULE]?.shop || a.flags?.[MODULE]?.itemFlags));
+  if (value !== null) await game.settings.set(MODULE, "stockFromSources", value);
+  await game.settings.set(MODULE, "stockFromSourcesDecided", true);
+}
+
 /* -------------------------------------------------------- setting up a shop */
 
 /**
@@ -2219,15 +2233,20 @@ Hooks.once("init", () => {
     default: true
   });
 
-  // #251: off by default; read at each restock (`sourcesFor`).
+  // #251: on in a new world, off where shops already trade (`applySourcesDefault`); read at each restock (`sourcesFor`).
   game.settings.register(MODULE, "stockFromSources", {
     name: "MERCHANT_PRESETS.Sources.Setting.Name",
     hint: "MERCHANT_PRESETS.Sources.Setting.Hint",
     scope: "world",
     config: true,
     type: Boolean,
-    default: false,
+    default: true,
     onChange: (value, options, userId) => offerSourcesRestock(value, userId)
+  });
+
+  // Whether the stockFromSources default (#251) has been decided: once, at this world's first load with it.
+  game.settings.register(MODULE, "stockFromSourcesDecided", {
+    scope: "world", config: false, type: Boolean, default: false
   });
 
   game.settings.register(MODULE, "otherCustomers", {
@@ -2495,6 +2514,10 @@ Hooks.once("ready", async () => {
   // by anything that follows, so a failed write only leaves the decision to the next load.
   try { await applyCustomersDefault(); }
   catch (err) { console.error(`${MODULE} | could not apply the other customers default`, err); }
+
+  // And the stock from sources one (#251), the same way.
+  try { await applySourcesDefault(); }
+  catch (err) { console.error(`${MODULE} | could not apply the stock from sources default`, err); }
 
   // A GM's arriving shop is taken in on one tab: the active GM's claiming tab, whichever GM brought
   // it, where setups, trades and the scheduled restocks run on one queue. Anywhere else, two tabs,

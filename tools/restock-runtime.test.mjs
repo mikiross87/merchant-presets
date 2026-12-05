@@ -718,6 +718,7 @@ const trinketDocs = () => [
 async function setUpSources(prefix = "Armourer_Blacksmiths_Village_", { on = true, sources = {}, before } = {}) {
   const world = createWorld();
   world.settings.stockFromSources = on;
+  world.settings.stockFromSourcesDecided = true;   // the world's choice stands; the default's own tests are below
   world.settings[SOURCES] = sources;
   const shop = world.merchant(prefix);
   const presetUuid = `Compendium.merchant-presets.merchants.Actor.${shop._id}`;
@@ -768,11 +769,11 @@ test("with the setting off, only dnd5e's packs are indexed, for bundles as ever,
   assert.equal(sourced(shop), undefined);
 });
 
-test("the setting is a world checkbox, off by default, worded from lang/en.json (#251)", async () => {
+test("the setting is a world checkbox, on by default, worded from lang/en.json (#251)", async () => {
   const { world } = await setUpSources(undefined, { on: false });
   const setting = world.registered.stockFromSources;
   assert.deepEqual({ scope: setting.scope, config: setting.config, type: setting.type, default: setting.default },
-    { scope: "world", config: true, type: Boolean, default: false });
+    { scope: "world", config: true, type: Boolean, default: true });
   assert.equal(setting.name, "MERCHANT_PRESETS.Sources.Setting.Name");
   assert.equal(setting.hint, "MERCHANT_PRESETS.Sources.Setting.Hint");
 });
@@ -978,4 +979,41 @@ test("turning it off, or a change another user made, or a player's client, opens
   await toggled(world, true);
   assert.deepEqual(world.calls.confirms, []);
   assert.deepEqual(seen, []);
+});
+
+/** The setting's writes in a world's first load, and whether it asked the GM anything. */
+async function loadForSourcesDefault({ shops = false, stored = false, decided = false } = {}) {
+  const world = createWorld();
+  if (shops) world.actors.push(world.merchant("Armourer_Blacksmiths_Village_"));
+  if (stored) globalThis.game.settings.storage.get = () => ({ find: () => ({ key: "merchant-presets.stockFromSources" }) });
+  if (decided) world.settings.stockFromSourcesDecided = true;
+  await loadRuntime(world);
+  const writes = world.calls.writes.filter(w => w.type === "setting" && w.key.startsWith("stockFromSources")).map(w => `${w.key}=${w.value}`);
+  return { world, writes };
+}
+
+test("a fresh world keeps stock from sources on and decides it once (#251)", async () => {
+  const { world, writes } = await loadForSourcesDefault();
+  assert.deepEqual(writes, ["stockFromSourcesDecided=true"]);
+  assert.equal(world.registered.stockFromSourcesDecided.config, false);
+  assert.deepEqual(world.calls.confirms, []);
+});
+
+test("a world whose shops already trade gets stock from sources off, without asking the GM (#251)", async () => {
+  const { world, writes } = await loadForSourcesDefault({ shops: true });
+  assert.deepEqual(writes, ["stockFromSources=false", "stockFromSourcesDecided=true"]);
+  assert.equal(world.settings.stockFromSources, false);
+  assert.deepEqual(world.calls.confirms, [], "the write is the default's own, not a turn-on");
+  await toggled(world, false);
+  assert.deepEqual(world.calls.confirms, []);
+});
+
+test("a stored choice of stock from sources is kept (#251)", async () => {
+  const { writes } = await loadForSourcesDefault({ shops: true, stored: true });
+  assert.deepEqual(writes, ["stockFromSourcesDecided=true"]);
+});
+
+test("stock from sources is decided once: a later load changes nothing (#251)", async () => {
+  const { writes } = await loadForSourcesDefault({ shops: true, decided: true });
+  assert.deepEqual(writes, []);
 });

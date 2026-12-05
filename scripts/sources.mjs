@@ -244,3 +244,16 @@ export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
   };
   return find(e => e.id === id) ?? (identifier ? find(e => e.identifier === identifier) : null) ?? { status: "dropped", pack };
 }
+
+/**
+ * The setting's value to write on this world's first load with it (#251): off where shops are
+ * already trading, so an upgrade doesn't start adding other packs' items unasked; null leaves the
+ * default (on), or a value the GM already chose.
+ *
+ * @param {boolean} stored     Whether the world's settings storage already holds one.
+ * @param {boolean} hasShops   Whether the world already holds a shop.
+ * @returns {false|null}
+ */
+export function planSourcesDefault(stored, hasShops) {
+  return !stored && hasShops ? false : null;
+}

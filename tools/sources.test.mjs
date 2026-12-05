@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, excluded, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
+import { bandFormula, excluded, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -266,4 +266,11 @@ test("a line is never reprinted into the pack it came from", () => {
 test("a line with nothing ticked to follow it is dropped with its pack", () => {
   const uuid = line("merchant-presets.goods", "abc");
   assert.deepEqual(resolveLine(uuid, own, boxes([])), { status: "dropped", pack: "merchant-presets.goods" });
+});
+
+test("the setting is on in a new world and off where shops already trade, once (#251)", () => {
+  assert.equal(planSourcesDefault(false, true), false);
+  assert.equal(planSourcesDefault(false, false), null);
+  assert.equal(planSourcesDefault(true, true), null);
+  assert.equal(planSourcesDefault(true, false), null);
 });
