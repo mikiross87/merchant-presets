@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, excluded, priceGp, rareOdds, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
+import { bandFormula, excluded, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -209,4 +209,61 @@ test("a restock never draws an item whose price is unusable", () => {
 test("a set formula never changes a magic find, which stays one copy", () => {
   const lines = sampleSources(many(50, { rarity: "common", magic: true }), { tier: "City", clock: "magic", seed: "a", formula: "1d4" });
   assert.ok(lines.length > 0 && lines.every(l => l.formula === "1"));
+});
+
+const line = (collection, id) => `Compendium.${collection}.Item.${id}`;
+const own = { type: "weapon", identifier: "longsword" };
+const book = (collection, entries) => [collection, entries.map(e => ({ type: "weapon", uuid: line(collection, e.id), ...e }))];
+const boxes = (ticked, ...packs) => ({ ticked: c => ticked.includes(c), indexes: new Map(packs) });
+
+test("a line whose pack is ticked stays as it is", () => {
+  const uuid = line("dnd5e.equipment24", "abc");
+  assert.deepEqual(resolveLine(uuid, own, boxes(["dnd5e.equipment24"])), { status: "as-is", uuid });
+});
+
+test("a world item is not governed by Configure Sources", () => {
+  assert.deepEqual(resolveLine("Item.abc", own, boxes([])), { status: "as-is", uuid: "Item.abc" });
+});
+
+test("an unticked line reprinted under the same id in a ticked pack follows it", () => {
+  const ctx = boxes(["x.book"], book("x.book", [{ id: "abc", identifier: "other" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "reprint", uuid: line("x.book", "abc") });
+});
+
+test("a same-id reprint is found without the identifier lookup", () => {
+  const ctx = boxes(["a.book", "b.book"],
+    book("a.book", [{ id: "zzz", identifier: "longsword" }]),
+    book("b.book", [{ id: "abc", identifier: "unrelated" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "reprint", uuid: line("b.book", "abc") });
+});
+
+test("else the same identifier and type in a ticked pack is the reprint", () => {
+  const ctx = boxes(["x.book"], book("x.book", [{ id: "new", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "reprint", uuid: line("x.book", "new") });
+});
+
+test("the first pack by collection id wins among reprints", () => {
+  const ctx = boxes(["zz.book", "aa.book"],
+    book("zz.book", [{ id: "n1", identifier: "longsword" }]),
+    book("aa.book", [{ id: "n2", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "reprint", uuid: line("aa.book", "n2") });
+});
+
+test("a different type is never a reprint, nor is an empty identifier", () => {
+  const ctx = boxes(["x.book"], ["x.book", [
+    { id: "abc", type: "equipment", identifier: "longsword", uuid: line("x.book", "abc") },
+    { id: "e", type: "weapon", identifier: "", uuid: line("x.book", "e") },
+  ]]);
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "dropped", pack: "dnd5e.equipment24" });
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "q"), { type: "weapon", identifier: "" }, ctx), { status: "dropped", pack: "dnd5e.equipment24" });
+});
+
+test("a line is never reprinted into the pack it came from", () => {
+  const ctx = boxes(["x.book"], book("dnd5e.equipment24", [{ id: "abc", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "dropped", pack: "dnd5e.equipment24" });
+});
+
+test("a line with nothing ticked to follow it is dropped with its pack", () => {
+  const uuid = line("merchant-presets.goods", "abc");
+  assert.deepEqual(resolveLine(uuid, own, boxes([])), { status: "dropped", pack: "merchant-presets.goods" });
 });

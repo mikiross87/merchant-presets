@@ -216,3 +216,31 @@ export function sampleSources(candidates, { tier, clock, seed, formula }) {
   }
   return lines;
 }
+
+/**
+ * What one line of a shop's curated stock table becomes under Configure Sources: kept when its pack
+ * is ticked (or is not a compendium at all), else the same item reprinted in a ticked pack (same
+ * document id and type, then the same identifier and type, first pack by collection id), else
+ * dropped. A line whose document is missing from a ticked pack is left `as-is` for the runtime.
+ *
+ * @param {string} uuid  the line's `documentUuid`
+ * @param {{type: string, identifier: string}} original  the line's own item, read from its document
+ * @param {{ticked: (collection: string) => boolean, indexes: Map<string, {id: string, type: string, identifier: string, uuid: string}[]>}} sources
+ *   `indexes` covers the ticked packs only
+ * @returns {{status: "as-is"|"reprint"|"dropped", uuid?: string, pack?: string}}
+ */
+export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
+  const match = /^Compendium\.(.+)\.Item\.([^.]+)$/.exec(uuid);
+  if (!match) return { status: "as-is", uuid };
+  const [, pack, id] = match;
+  if (ticked(pack)) return { status: "as-is", uuid };
+  const others = [...indexes].filter(([collection]) => collection !== pack).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const find = test => {
+    for (const [, entries] of others) {
+      const hit = entries.find(e => e.type === type && test(e));
+      if (hit) return { status: "reprint", uuid: hit.uuid };
+    }
+    return null;
+  };
+  return find(e => e.id === id) ?? (identifier ? find(e => e.identifier === identifier) : null) ?? { status: "dropped", pack };
+}
