@@ -11,6 +11,41 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Changed
+
+- A haggle card is now a dnd5e chat card of its own, drawn on each
+  reader's screen, so its lines read in each player's own language. It
+  looks the same. A haggle call still open from before the update keeps
+  its text but loses its Roll buttons: call for the haggle again (#235).
+- The Crowbar and the Sling on the shelves use dnd5e 6.1's new icons, the
+  same as the system's own compendium. Merchants dragged in fresh pick
+  them up; shops already in a world keep the old icons (#307).
+
+### Fixed
+
+- On dnd5e 6.1 or later, eating or drinking a good from the character
+  sheet with Simple Nutrition 5e active no longer logs two deprecation
+  warnings from Merchant Presets, and keeps working once dnd5e 6.3
+  drops the old call (#305).
+
+## [2.5.1] - 2026-12-02
+
+### Changed
+
+- Verified on dnd5e 6.1.2 and Foundry 14.371. dnd5e 5.3.0 or later is
+  still enough. (#306)
+
+### Fixed
+
+- With Simple Nutrition 5e 1.2 or later, ale and wine drunk from the
+  character sheet count as water again, by their weight as Simple
+  Nutrition counts them. Before, they gave no water when the usage
+  dialog was skipped, and the notice read "Food 0 lb" (#315).
+- Food or drink used from the character sheet no longer counts twice
+  when the player picks Food, Water or Both under Nutrition in Simple
+  Nutrition 5e's usage dialog. That choice now decides what the use
+  is worth (#316).
+
 ## [2.5.0] - 2026-10-31
 
 ### Added
@@ -575,7 +610,8 @@ trades out itself. For GMs upgrading a world:
 - Containers stocked as separate items, one each
 - Original item descriptions and SRD prices throughout
 
-[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/mikiross87/merchant-presets/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/mikiross87/merchant-presets/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/mikiross87/merchant-presets/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/mikiross87/merchant-presets/compare/v2.2.0...v2.3.0

@@ -118,7 +118,11 @@ export function createWorld() {
   // outright with no merge step to force past, so unwrapping is a no-op here.
   globalThis._replace = v => v;
   globalThis.ui = { notifications: { info() {}, warn() {}, error() {} } };
-  globalThis.CONFIG = { DND5E: { currencies: {
+  // dnd5e's typed chat messages (#235): the base class the haggle card's model extends.
+  globalThis.dnd5e = { dataModels: { abstract: { ChatMessageDataModel: class ChatMessageDataModel {
+    static metadata = Object.freeze({ actions: {}, template: "" });
+  } } } };
+  globalThis.CONFIG = { ChatMessage: { dataModels: {} }, DND5E: { currencies: {
     pp: { conversion: 0.1, abbreviation: "pp" }, gp: { conversion: 1, abbreviation: "gp" },
     ep: { conversion: 2, abbreviation: "ep" }, sp: { conversion: 10, abbreviation: "sp" }, cp: { conversion: 100, abbreviation: "cp" }
   } } };
