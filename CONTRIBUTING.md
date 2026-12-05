@@ -7,7 +7,7 @@ Thanks for your interest. Two halves to this repo, with different rules:
   settings, the trade runtime, restocks and migration. `shop-sheet.mjs` is the
   shop window. The rest hold the rules, free of Foundry so `tools/*.test.mjs`
   can test them under plain Node: `schema.mjs` (the shop and stock config),
-  `pricing.mjs` (rates, the sell ≤ buy cap, payment), `deals.mjs`,
+  `pricing.mjs` (rates, the sell ≤ buy cap, payment), `deals.mjs`, `sources.mjs` (which shop sells an item from another pack),
   `trade-plan.mjs` (what a trade may do), `trade-desk.mjs` (the one GM tab that
   carries trades out), `schedule.mjs` (hours and restocks), `migrate.mjs` (1.x
   Item Piles data to 2.0), `shop-settings.mjs` (the Settings tab's edits),
