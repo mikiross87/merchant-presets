@@ -310,13 +310,15 @@
           <div class="mp-sources" data-pen="Sources">
             <div class="mp-schedule-row" data-pen="Sources row">
               <span class="mp-rate-label" data-pen="Sources label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label"}}</span>
-              {{!-- Blank rolls each good's price band; a magic find is always one copy, so the magic clock has no field. --}}
+              {{!-- Blank rolls each good's price band; a magic find is always one copy, so the magic clock has no field and says only how many were drawn. --}}
               {{#if restock.sources.field}}
               <label class="mp-field {{#if restock.sources.refused}}is-refused{{/if}}" data-pen="Field Sources">
                 <input type="text" data-pen="Sources formula" value="{{restock.sources.value}}" data-op="sourcesQuantity" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.refused}}aria-invalid="true"{{/if}} />
               </label>
-              {{/if}}
               <em class="mp-plain" data-pen="Sources plain">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Plain" count=restock.sources.count}}</em>
+              {{else}}
+              <em class="mp-plain" data-pen="Sources plain">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Drawn" count=restock.sources.count}}</em>
+              {{/if}}
             </div>
             {{#if restock.sources.refused}}
               <div class="mp-refused is-new-lines" data-pen="Sources error"><span data-pen="Sources error text" role="alert">{{restock.sources.refused}}</span></div>

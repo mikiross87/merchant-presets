@@ -2727,6 +2727,16 @@ test("the sources field has no placeholder, and only a row with a field shows on
   assert.ok(row.indexOf("{{#if restock.sources.field}}") < row.indexOf('data-pen="Field Sources"'), "the field sits inside the field check");
 });
 
+test("the magic clock's sources row reads how many goods were drawn, with no formula to apply them to (#251, design AOQGD)", () => {
+  const hbs = readFileSync(new URL("../templates/parts/settings-tab.hbs", import.meta.url), "utf8");
+  const row = hbs.slice(hbs.indexOf('data-pen="Sources row"'), hbs.indexOf('data-pen="Sources packs"'));
+  const [withField, without] = row.slice(row.indexOf("{{#if restock.sources.field}}")).split("{{else}}");
+  assert.match(withField, /Sources\.Plain" count=restock\.sources\.count/);
+  assert.match(without.slice(0, without.indexOf("{{/if}}")), /data-pen="Sources plain">\{\{localize "MERCHANT_PRESETS\.Shop\.Settings\.Restock\.Sources\.Drawn" count=restock\.sources\.count\}\}/);
+  const en = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8"));
+  assert.equal(en.MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Drawn, "{count} goods drawn");
+});
+
 /* ------------------------------------------------------------ #226 other customers */
 
 /** A GM's own busy-day table: two kinds of day, each carrying its multipliers. */
