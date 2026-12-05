@@ -300,10 +300,16 @@ let sourceCache = null;
 /** Shops already warned this session that dropped lines left their shelf empty: once each. */
 const emptyWarned = new Set();
 
-// Configure Sources changed: the next restock reads the ticked packs afresh. A world setting is a
-// Setting document, created at its first write and updated after.
+// Configure Sources changed: the next restock reads the ticked packs afresh, and the bundles follow
+// the boxes, as they follow the setting itself. A world setting is a Setting document, created at
+// its first write and updated after.
 for (const hook of ["createSetting", "updateSetting"]) {
-  Hooks.on(hook, setting => { if (setting.key === SOURCES_SETTING) sourceCache = null; });
+  Hooks.on(hook, setting => {
+    if (setting.key === SOURCES_SETTING) sourceCache = null;
+    if (setting.key === SOURCES_SETTING || setting.key === `${MODULE}.stockFromSources`) {
+      loadBundles().catch(err => console.error(`${MODULE} | could not index the Item packs' bundles`, err));
+    }
+  });
 }
 
 /**
@@ -317,15 +323,23 @@ function sourceIndex() {
   return sourceCache;
 }
 
+/** The collections of the Item packs Configure Sources leaves ticked, never ours or the system's. */
+function tickedSources(config) {
+  const all = [...(game.packs ?? [])];
+  return scannablePacks(all.map(p => ({ collection: p.collection, packageName: p.metadata?.packageName, documentName: p.documentName })), config);
+}
+
 async function readSources() {
   const config = game.settings.get("dnd5e", "packSourceConfiguration") ?? {};
-  const all = [...(game.packs ?? [])];
-  const collections = scannablePacks(all.map(p => ({ collection: p.collection, packageName: p.metadata?.packageName, documentName: p.documentName })), config);
   const packs = new Map();
-  for (const collection of collections) {
+  for (const collection of tickedSources(config)) {
     const pack = game.packs.get(collection);
+    // One pack that can't be read is left out, rather than holding up every shop's restock.
+    let index;
+    try { index = await pack.getIndex({ fields: SOURCE_FIELDS }); }
+    catch (err) { console.warn(`${MODULE} | could not read the index of ${collection}; its goods are left out`, err); continue; }
     // dnd5e's index may hand `system.properties` back as an array or a set: `isMagic` wants an array.
-    const entries = [...await pack.getIndex({ fields: SOURCE_FIELDS })].map(e => ({ ...e, system: { ...e.system, properties: [...(e.system?.properties ?? [])] } }));
+    const entries = [...index].map(e => ({ ...e, system: { ...e.system, properties: [...(e.system?.properties ?? [])] } }));
     packs.set(collection, { label: pack.metadata?.label ?? collection, entries });
   }
   const srd = game.packs.get("dnd5e.equipment24");
@@ -336,12 +350,13 @@ async function readSources() {
 
 /**
  * What a restock of `actor`'s `clock` takes from the sources, or null when it takes nothing: the
- * setting off, a table that isn't a shop's, or one that isn't still its preset's (a GM's own, or one
- * with an edited quantity). The preset is the merchant the shop was made from (shop-sheet.mjs
+ * setting off, a top-up clock (it never takes goods away, so sourced ones would pile up), a table
+ * that isn't a shop's, or one that isn't still its preset's (a GM's own, or one with an edited
+ * quantity). The preset is the merchant the shop was made from (shop-sheet.mjs
  * `#preset`); with none findable, a table from our stock pack is the preset's.
  */
 async function sourcesFor(actor, shop, clock, config, table, seed) {
-  if (!game.settings.get(MODULE, "stockFromSources")) return null;
+  if (!game.settings.get(MODULE, "stockFromSources") || config.mode !== "reroll") return null;
   const kind = shopKindOfTable(table.name ?? "");
   if (!kind) return null;
   const uuid = shop.source ?? actor._stats?.compendiumSource;
@@ -355,20 +370,18 @@ async function sourcesFor(actor, shop, clock, config, table, seed) {
 
 /**
  * The goods from the sources a shop of `kind` sells on this clock: routed to it, not left out, and
- * magic for the magic clock, mundane for the everyday one. With the labels of the packs they came from.
+ * magic for the magic clock, mundane for the everyday one, each with its pack's label.
  */
 function sourcedCandidates({ kind, clock, tier, index }) {
   const candidates = [];
-  const packs = new Set();
   for (const { label, entries } of index.packs.values()) {
     for (const entry of entries) {
       if (routeOf(entry) !== kind || excluded(entry, { srdIdentifiers: index.srdIdentifiers, tier })) continue;
       if (isMagic(entry) !== (clock === "magic")) continue;
-      candidates.push({ uuid: entry.uuid, name: entry.name, price: entry.system?.price, rarity: entry.system?.rarity ?? "", magic: isMagic(entry) });
-      packs.add(label);
+      candidates.push({ uuid: entry.uuid, name: entry.name, price: entry.system?.price, rarity: entry.system?.rarity ?? "", magic: isMagic(entry), label });
     }
   }
-  return { candidates, packs: [...packs].sort() };
+  return candidates;
 }
 
 /** A drawn document as the shelf takes it: copied whole, its compendium source recorded as an import would. */
@@ -390,8 +403,10 @@ async function drawOf(doc, uuid, formula) {
  *
  * With `sources` (`sourcesFor`, #251), a line whose pack Configure Sources leaves unticked draws a
  * ticked book's reprint, or is dropped; then the sample drawn from the sources joins the draw. What
- * it took is noted on `sources.sourced` (`{count, packs, dropped}`) for Settings to show. A sourced
- * good whose document has gone is simply left out: it never holds a restock up.
+ * it took is noted on `sources.sourced` (`{count, packs, dropped}`) for Settings to show: the sourced
+ * goods that reach the shelf (in stock, and not named like a good drawn before it, which wins the
+ * shelf, schedule.mjs `dedupedByName`) and their packs' labels. A sourced good whose document has
+ * gone is simply left out: it never holds a restock up.
  */
 async function drawsFor(table, restock, sources = null) {
   const draws = [];
@@ -419,16 +434,21 @@ async function drawsFor(table, restock, sources = null) {
     draws.push(await drawOf(doc, uuid, quantityFormula(restock, id)));
   }
   if (!sources) return draws;
-  const { candidates, packs } = sourcedCandidates(sources);
+  const candidates = sourcedCandidates(sources);
+  const labels = new Map(candidates.map(c => [c.uuid, c.label]));
   const lines = sampleSources(candidates, { tier: sources.tier, clock: sources.clock, seed: sources.seed, formula: restock.sources ?? null });
+  const names = new Set(draws.map(d => d.name));
   let count = 0;
+  const packs = new Set();
   for (const line of lines) {
     const doc = await fromUuid(line.uuid).catch(() => null);
     if (!doc) continue;
-    draws.push(await drawOf(doc, line.uuid, line.formula));
-    count++;
+    const draw = await drawOf(doc, line.uuid, line.formula);
+    if (!names.has(draw.name) && draw.quantity > 0) { count++; packs.add(labels.get(line.uuid)); }
+    names.add(draw.name);
+    draws.push(draw);
   }
-  sources.sourced = { count, packs, dropped };
+  sources.sourced = { count, packs: [...packs].sort(), dropped };
   return draws;
 }
 
@@ -1224,22 +1244,25 @@ const askedHere = new Set();
 /** This tab's id, for the trade claim. Made on first use: `foundry.utils` isn't there at import. */
 let tabId = null;
 const thisTab = () => (tabId ??= foundry.utils.randomID());
-/** `planTrade`'s and the window's bundle resolver; empty until the Item packs' indexes load. */
+/** `planTrade`'s and the window's bundle resolver; empty until the dnd5e indexes load. */
 let bundleOf = bundleResolver(new Map());
 
 const tradeClaim = () => game.user.getFlag(MODULE, "tradeTab");
 const claimTrades = () => game.user.setFlag(MODULE, "tradeTab", thisTab());
 
 /**
- * Index every Item pack by `system.quantity`, so `bundleOf` can read a
+ * Index every dnd5e Item pack by `system.quantity`, so `bundleOf` can read a
  * good's bundle off its compendium source without an async fetch: the SRD's
- * Arrows are 20 for 1 gp with no bundle flag of ours anywhere, and so is a
- * book's reprint of them drawn from the sources (#251).
+ * Arrows are 20 for 1 gp with no bundle flag of ours anywhere. With the shops
+ * stocking from the sources (#251), the ticked packs too, so a book's reprint
+ * of them is a bundle of 20 as well; with that off, no other pack's goods change.
  */
 async function loadBundles() {
   const quantities = new Map();
+  const sources = game.settings.get(MODULE, "stockFromSources")
+    ? new Set(tickedSources(game.settings.get("dnd5e", "packSourceConfiguration") ?? {})) : new Set();
   for (const pack of game.packs ?? []) {
-    if (pack.documentName !== "Item") continue;
+    if (pack.documentName !== "Item" || (pack.metadata?.packageName !== "dnd5e" && !sources.has(pack.collection))) continue;
     const index = await pack.getIndex({ fields: ["system.quantity"] });
     for (const entry of index) if (entry.system?.quantity > 1) quantities.set(entry.uuid, entry.system.quantity);
   }
