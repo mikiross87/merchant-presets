@@ -40,7 +40,7 @@ jobs:
           }
 
           has_label() {
-            printf '%s' ",$LABELS," | grep -q ",$1,"
+            grep -q ",$1," <<< ",$LABELS,"
           }
 
           # Strip a leading v and any prerelease suffix. sort -V orders
@@ -60,7 +60,7 @@ jobs:
 
           # 1. Reporter has not ruled out a conflict with another module.
           ISOLATED="$(field "Does it still happen with other modules disabled?")"
-          if printf '%s' "$ISOLATED" | grep -q '^Haven'; then
+          if grep -q '^Haven' <<< "$ISOLATED"; then
             echo "not isolated yet -> needs-repro"
             gh issue edit "$ISSUE" -R "$REPO" --add-label needs-repro
           fi
@@ -68,7 +68,7 @@ jobs:
           # 2. Reported against a module version older than the current release.
           RAW="$(field "Merchant Presets version")"
           REPORTED="$(release_triple "$RAW")"
-          if printf '%s' "$REPORTED" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$REPORTED"; then
             LATEST="$(release_triple "$(gh api "repos/$REPO/releases/latest" -q .tag_name)")"
             echo "module reported=$REPORTED latest=$LATEST"
             if is_older "$REPORTED" "$LATEST"; then
