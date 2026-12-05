@@ -28,6 +28,7 @@ const foundryGlobals = {
   RollTable: "readonly",
   _replace: "readonly",
   canvas: "readonly",
+  dnd5e: "readonly",
   foundry: "readonly",
   fromUuid: "readonly",
   fromUuidSync: "readonly",
