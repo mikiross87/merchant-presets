@@ -146,6 +146,10 @@ test("priceGp converts a price to gold", () => {
   assert.equal(priceGp({ value: 100, denomination: "cp" }), 1);
   assert.equal(priceGp({ value: 3, denomination: "zz" }), null);
   assert.equal(priceGp(undefined), null);
+  assert.equal(priceGp({ value: 3, denomination: "constructor" }), null);
+  assert.equal(priceGp({ value: "3", denomination: "gp" }), null);
+  assert.equal(priceGp({ value: -1, denomination: "gp" }), null);
+  assert.equal(priceGp({ value: NaN, denomination: "gp" }), null);
 });
 
 const cand = (i, over = {}) => ({ uuid: `Compendium.hb.items.${i}`, name: `Item ${i}`, price: { value: 5, denomination: "gp" }, rarity: "", magic: false, ...over });
@@ -187,4 +191,22 @@ test("a magic restock rolls each candidate against its odds, one copy each", () 
 
 test("sampleSources rejects an unknown tier", () => {
   assert.throws(() => sampleSources(many(3), { tier: "Hamlet", clock: "restock", seed: "s", formula: null }), /tier/);
+});
+
+test("a restock never draws an item whose price is unusable", () => {
+  const bad = [
+    cand(1, { price: undefined }), cand(2, { price: { value: "5", denomination: "gp" } }),
+    cand(3, { price: { value: 5, denomination: "zz" } }), cand(4, { price: { denomination: "gp" } }),
+    cand(5, { price: { value: null, denomination: "gp" } }), cand(6, { price: { value: 5, denomination: "constructor" } }),
+  ];
+  for (const formula of [null, "1d4"]) {
+    const good = cand(99);
+    const lines = sampleSources([...bad, good], { tier: "City", clock: "restock", seed: "s", formula });
+    assert.deepEqual(lines.map(l => l.uuid), [good.uuid]);
+  }
+});
+
+test("a set formula never changes a magic find, which stays one copy", () => {
+  const lines = sampleSources(many(50, { rarity: "common", magic: true }), { tier: "City", clock: "magic", seed: "a", formula: "1d4" });
+  assert.ok(lines.length > 0 && lines.every(l => l.formula === "1"));
 });

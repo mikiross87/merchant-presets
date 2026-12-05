@@ -161,10 +161,12 @@ export function rareOdds(rarity, tier) {
   return MAGIC_ODDS[rarity]?.[tierIndex(tier)] ?? null;
 }
 
-/** A dnd5e price in gold pieces, or null when the denomination is unknown. */
+/** A dnd5e price in gold pieces, or null when the value is not a non-negative number or the coin is unknown. */
 export function priceGp(price) {
-  const rate = COIN[price?.denomination];
-  return rate === undefined ? null : price.value * rate;
+  const value = price?.value;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const denomination = price.denomination;
+  return Object.hasOwn(COIN, denomination) ? value * COIN[denomination] : null;
 }
 
 /** mulberry32 seeded from a string hash (FNV-1a), so a seed always draws the same lines. */
@@ -207,7 +209,9 @@ export function sampleSources(candidates, { tier, clock, seed, formula }) {
       if (!odds || Math.floor(rand() * odds) !== 0) continue;
       lines.push({ uuid: c.uuid, formula: "1" });
     } else {
-      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(priceGp(c.price) ?? 0, tier) });
+      const gp = priceGp(c.price);
+      if (gp === null) continue;
+      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(gp, tier) });
     }
   }
   return lines;
