@@ -74,7 +74,7 @@ export function createWorld() {
   // `writes` is every settings.set and actor#update call, in the order they
   // actually happened — the only way to test a write-ordering guarantee
   // (#100 review: the autoRestock write must land before the actor's own).
-  const calls = { itemUpdates: [], tablesCreated: 0, messages: [], writes: [], socket: [], getIndex: [] };
+  const calls = { confirms: [], confirmAnswer: true, itemUpdates: [], tablesCreated: 0, messages: [], writes: [], socket: [], getIndex: [] };
   // This module's settings by key; another module's as "<module>.<key>".
   const registered = {};
   const settings = {
@@ -105,6 +105,8 @@ export function createWorld() {
       fromUuid: async uuid => compendium.get(uuid) ?? tables.find(t => t.uuid === uuid)
         ?? actors.find(a => a.uuid === uuid) ?? null
     },
+    // The confirm dialogs the runtime opens: each call is kept in `calls.confirms`, answered with `calls.confirmAnswer`.
+    applications: { api: { DialogV2: { confirm: async config => { calls.confirms.push(config); return calls.confirmAnswer; } } } },
     // A setting's typed field (the world rates, #110): only ever handed to `register`, which ignores it.
     data: { fields: { NumberField: class { constructor(options) { this.options = options; } } } }
   };

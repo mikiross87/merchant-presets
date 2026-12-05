@@ -935,3 +935,47 @@ test("the sourced count holds only goods that reach the shelf: a curated line of
   assert.equal(byName(shop, "Shield")[0]._stats.compendiumSource.startsWith("Compendium.dnd5e."), true, "the curated line keeps the shelf");
   assert.deepEqual(sourced(shop).restock, { count: 1, packs: ["Homebrew Armoury"], dropped: [] });
 });
+
+/** The setting's own `onChange`, as Foundry calls it on a client: (value, options, userId of the writer). */
+const toggled = (world, value, userId = "gm") => { world.registered.stockFromSources.onChange(value, {}, userId); return tick(); };
+/** How many times each shop's clocks were restocked: a restock redraws `drawn` goods, so count the queries instead. */
+const spyRestocks = world => {
+  const seen = [];
+  const query = globalThis.game.user.query;
+  globalThis.game.user.query = (name, data) => { seen.push(`${data.shopUuid}:${data.clock}`); return query.call(globalThis.game.user, name, data); };
+  return seen;
+};
+
+test("turning the setting on asks the GM once, and Yes restocks every clock of every shop in turn (#251)", async () => {
+  const { world, shop } = await setUpSources("Armourer_Blacksmiths_Village_", { on: false });
+  const second = world.merchant("Fletcher_Woodworker_Village_");
+  world.actors.push(second);
+  const seen = spyRestocks(world);
+  world.calls.confirmAnswer = true;
+  await toggled(world, true);
+  assert.equal(world.calls.confirms.length, 1);
+  assert.equal(world.calls.confirms[0].window.title, "MERCHANT_PRESETS.Sources.Setting.Name");
+  assert.match(world.calls.confirms[0].content, /MERCHANT_PRESETS\.Sources\.RestockNow/);
+  const clocks = actor => (actor.flags["merchant-presets"].shop.magic ? ["restock", "magic"] : ["restock"]).map(c => `${actor.uuid}:${c}`);
+  assert.deepEqual(seen, [...clocks(shop), ...clocks(second)]);
+});
+
+test("No leaves every shop alone (#251)", async () => {
+  const { world } = await setUpSources("Armourer_Blacksmiths_Village_", { on: false });
+  const seen = spyRestocks(world);
+  world.calls.confirmAnswer = false;
+  await toggled(world, true);
+  assert.equal(world.calls.confirms.length, 1);
+  assert.deepEqual(seen, []);
+});
+
+test("turning it off, or a change another user made, or a player's client, opens nothing (#251)", async () => {
+  const { world } = await setUpSources("Armourer_Blacksmiths_Village_", { on: true });
+  const seen = spyRestocks(world);
+  await toggled(world, false);
+  await toggled(world, true, "someone-else");
+  globalThis.game.user.isGM = false;
+  await toggled(world, true);
+  assert.deepEqual(world.calls.confirms, []);
+  assert.deepEqual(seen, []);
+});

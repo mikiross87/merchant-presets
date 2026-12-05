@@ -556,6 +556,33 @@ function restock(actor, options = {}) {
   });
 }
 
+/**
+ * Turning *Shops stock from your sources* on offers to restock every shop now (#251): a shop
+ * dropped from the pack carries its shipped SRD copies until its first restock. `onChange` runs on
+ * every client, so only the GM who flipped it is asked (`userId` is the writer); it fires only on
+ * a real change, so `value` true is off to on. Each clock of each shop restocks in turn, as
+ * "Restock now" does, on the claiming tab's trade queue.
+ *
+ * @param {boolean} value  the setting's new value
+ * @param {string} userId  the user who changed it
+ */
+async function offerSourcesRestock(value, userId) {
+  if (!value || !game.user.isGM || userId !== game.user.id) return;
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "MERCHANT_PRESETS.Sources.Setting.Name" },
+    content: `<p>${game.i18n.localize("MERCHANT_PRESETS.Sources.RestockNow")}</p>`,
+    rejectClose: false
+  });
+  if (!yes) return;
+  for (const actor of game.actors) {
+    const shop = safeShopOf(actor);
+    if (!shop) continue;
+    for (const clock of clocksOf(shop)) {
+      await requestRestock(actor, { clock }).catch(err => console.error(`${MODULE} | restock of "${actor.name}" failed`, err));
+    }
+  }
+}
+
 /** Restock every clock a shop has (#234), the everyday one first: what arriving in the world rolls. */
 async function restockAll(actor, restockWith = restockNow) {
   let restocked = null;
@@ -2199,7 +2226,8 @@ Hooks.once("init", () => {
     scope: "world",
     config: true,
     type: Boolean,
-    default: false
+    default: false,
+    onChange: (value, options, userId) => offerSourcesRestock(value, userId)
   });
 
   game.settings.register(MODULE, "otherCustomers", {

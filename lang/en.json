@@ -556,6 +556,7 @@
         "Name": "Shops stock from your sources",
         "Hint": "Shops also sell items from the Item compendiums ticked in dnd5e's Configure Sources: each restock adds a few to the shops that deal in them. Untick SRD 5.2 and a shop sells a ticked book's copy of each good instead, or stops selling it if no book has one. Untick Merchant Goods and the meals, lodging and services leave the shelves. A shop with your own stock table is left alone, and goods players bought or you added by hand stay. Off by default."
       },
+      "RestockNow": "Restock every shop now, so goods from your sources show up at once? A restock redraws only what the stock table put on the shelf. If you don't, each shop picks them up at its next restock.",
       "EmptyShop": "{shop} has nothing left to stock: every line comes from a source that's unticked. Tick one in Configure Sources to fill it again."
     }
   }
