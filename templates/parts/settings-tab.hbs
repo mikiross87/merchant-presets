@@ -311,7 +311,7 @@
             <div class="mp-schedule-row" data-pen="Sources row">
               <span class="mp-rate-label" data-pen="Sources label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label"}}</span>
               <label class="mp-field {{#if restock.sources.refused}}is-refused{{/if}}" data-pen="Field Sources">
-                <input type="text" data-pen="Value" value="{{restock.sources.value}}" placeholder="1" data-op="sourcesQuantity" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.refused}}aria-invalid="true"{{/if}} />
+                <input type="text" data-pen="Sources formula" value="{{restock.sources.value}}" placeholder="1" data-op="sourcesQuantity" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.refused}}aria-invalid="true"{{/if}} />
               </label>
               <em class="mp-plain" data-pen="Sources plain">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Plain" count=restock.sources.count}}</em>
             </div>
@@ -320,7 +320,7 @@
             {{/if}}
             <div class="mp-sources-packs" data-pen="Sources packs">
               <span data-pen="Sources packs names">{{restock.sources.packNames}}</span>
-              <button type="button" class="mp-sources-configure" data-action="configureSources" data-pen="Sources configure" aria-label="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}" data-tooltip="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}">{{mpIcon "settings" pen="Sources configure icon"}}</button>
+              <button type="button" class="mp-sources-configure" data-action="configureSources" aria-label="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}" data-tooltip="{{localize 'DND5E.CompendiumBrowser.Sources.Label'}}">{{mpIcon "settings" pen="Sources configure"}}</button>
             </div>
           </div>
         {{/if}}
