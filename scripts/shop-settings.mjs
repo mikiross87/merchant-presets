@@ -11,6 +11,7 @@ import { clockOf, isOpen, nextCloseAt } from "./schedule.mjs";
 import { effectiveRates } from "./pricing.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import { TIERS } from "./shop.mjs";
+import { slotsOf, tierRarity } from "./sources.mjs";
 
 /** The item types a shop can refuse to buy: the physical ones, which are all a player can sell. */
 export const WONT_BUY_TYPES = ["weapon", "equipment", "consumable", "tool", "loot", "container"];
@@ -175,6 +176,21 @@ const CHANGES = {
   sourcesQuantity(restock, { formula }) {
     restock.sources = String(formula ?? "").trim() || null;
   },
+  // How many goods at most a restock draws from the sources (live demo, 2026-12-06): a whole
+  // number, 0 or more; blank goes back to the shop size's own.
+  sourcesCount(restock, { count }) {
+    const typed = String(count ?? "").trim();
+    if (typed === "") restock.sourcesCount = null;
+    else if (/^\d+$/.test(typed)) restock.sourcesCount = Number(typed);
+    else return "a count is a whole number, 0 or more";
+  },
+  // How far up the rarities the magic shelf reaches into the sources: blank is the shop size's own.
+  sourcesRarity(restock, { rarity, clock }) {
+    if (clock !== "magic") return "only the magic shelf has a highest rarity";
+    if (rarity === "" || rarity === null || rarity === undefined) restock.sourcesRarity = null;
+    else if (rarity === "veryRare" || rarity === "legendary") restock.sourcesRarity = rarity;
+    else return "no such rarity";
+  },
   // Another stock table: the formulas of the lines it shares with the old one stay, by result id
   // (an imported or duplicated table keeps its results' ids).
   table(restock, { uuid, resultIds }) {
@@ -230,7 +246,7 @@ const CHANGES = {
 };
 
 /** The edits to one of a shop's restock clocks (#234): each takes that clock's config, not the shop's. */
-export const CLOCK_EDITS = new Set(["every", "mode", "quantity", "defaultQuantity", "sourcesQuantity", "table", "resetTable"]);
+export const CLOCK_EDITS = new Set(["every", "mode", "quantity", "defaultQuantity", "sourcesQuantity", "sourcesCount", "sourcesRarity", "table", "resetTable"]);
 
 /**
  * One Settings-tab edit applied to `shop`, a full config (`shopFrom`'s), which is left as it was.
@@ -240,7 +256,7 @@ export const CLOCK_EDITS = new Set(["every", "mode", "quantity", "defaultQuantit
  *   world}`, `{op: "ruleRate", category, side, percent}`, `{op: "removeRule", category}`, `{op:
  *   "wontBuy", list, value, on}`, `{op: "keepHours", on, fallback}`, `{op: "hour", end, time}`,
  *   `{op: "every", every}`, `{op: "mode", mode}`, `{op: "quantity", id, formula, preset}`, `{op:
- *   "defaultQuantity", formula}`, `{op: "sourcesQuantity", formula}` (#251), `{op: "table", uuid, resultIds}`, `{op: "resetTable", preset}`, `{op: "customersTable", uuid}` (#226), `{op: "tier", tier}` (#284), `{op: "description", text}` (#283)
+ *   "defaultQuantity", formula}`, `{op: "sourcesQuantity", formula}`, `{op: "sourcesCount", count}`, `{op: "sourcesRarity", rarity}` (#251), `{op: "table", uuid, resultIds}`, `{op: "resetTable", preset}`, `{op: "customersTable", uuid}` (#226), `{op: "tier", tier}` (#284), `{op: "description", text}` (#283)
  *   (#190; `preset` the preset merchant's shop config; each of these restock edits may name its
  *   `clock`, "restock" by default or "magic", #234), `{op: "addDeal"|"editDeal", actor, name, buy, sell,
  *   note, ends}` (sides as percentages), `{op: "removeDeal", actor}` or `{op: "reset", preset}`
@@ -372,29 +388,56 @@ export function onPresetTable(config, preset, clock) {
  *
  * @param {{id: string, name: string}[]} lines  The table's item lines, in table order.
  * @param {{quantities: Record<string, string>, default?: string|null}} restock
- * @param {Set<string>} [dropped]  Result ids the last restock dropped (#251); their rows say so.
- * @returns {{id: string, name: string, value: string, placeholder: string, dropped?: true}[]}
+ * @param {Map<string, string>} [dropped]  Result ids the last restock dropped (#251), each with the
+ *   name of the book that is unticked; their rows say so.
+ * @returns {{id: string, name: string, value: string, placeholder: string, dropped?: true, book?: string}[]}
  */
-export function quantityRows(lines, restock, dropped = new Set()) {
+export function quantityRows(lines, restock, dropped = new Map()) {
   const placeholder = restock.default ?? "1";
   return lines.map(({ id, name }) => ({
-    id, name, value: restock.quantities?.[id] ?? "", placeholder, ...(dropped.has(id) && { dropped: true })
+    id, name, value: restock.quantities?.[id] ?? "", placeholder,
+    ...(dropped.has(id) && { dropped: true, book: dropped.get(id) })
   }));
 }
 
 /**
- * The Restock section's From your sources row (#251, design band 24): the one formula the sourced
- * goods roll, how many this restock drew and the packs that feed the shop. Null when the world
- * doesn't stock from sources or the shop's table is its own (a GM's table is theirs to curate).
- * The magic clock's row has no formula `field`: a magic find is always one copy.
+ * The goods the last restock drew from the sources that are still on the shelf (design XxxBG), each
+ * with its book and what is left: the record's order, a good sold out or gone left off.
  *
- * @param {{restock: {sources?: string|null}, sourced?: {count: number, packs: string[]}, settingOn: boolean, preset: boolean, clock?: "restock"|"magic"}} args
- *   `sourced` is what the last restock wrote, undefined before the first one.
- * @returns {{value: string, count: number, packs: string[], field: boolean}|null}
+ * @param {{name: string, book: string}[]|undefined} goods  `flags.merchant-presets.sourced.<clock>.goods`
+ * @param {{name: string, quantity: number}[]} shelf  The shop's goods this clock drew.
+ * @returns {{name: string, book: string, quantity: number}[]}
  */
-export function sourcesRow({ restock, sourced, settingOn, preset, clock = "restock" }) {
+export function drawnRows(goods, shelf) {
+  return (goods ?? []).flatMap(({ name, book }) => {
+    const quantity = shelf.find(item => item.name === name)?.quantity ?? 0;
+    return quantity > 0 ? [{ name, book, quantity }] : [];
+  });
+}
+
+/** Whether each of `drawn` rows then `lines` rows is a striped one: every other row, by place across both. */
+export const stripes = (drawn, lines) => Array.from({ length: drawn + lines }, (_, i) => i % 2 === 1);
+
+/**
+ * The Restock section's From your sources rows (#251, design band 24): how many goods at most a
+ * restock draws, the one formula each rolls (the magic clock's finds are one copy, so no `field`),
+ * the magic clock's highest rarity, and what the last restock drew from which books. Null when the
+ * world doesn't stock from sources or the shop's table is its own (a GM's table is theirs to curate).
+ *
+ * @param {{restock: {sources?: string|null, sourcesCount?: number|null, sourcesRarity?: string|null}, sourced?: {count: number, books: string[]}, settingOn: boolean, preset: boolean, clock?: "restock"|"magic", tier: "Village"|"Town"|"City"}} args
+ *   `sourced` is what the last restock wrote, undefined before the first one.
+ * @returns {{value: string, field: boolean, countValue: string, slots: number, count: number, books: string[], rarity: {value: string, tier: string}|null}|null}
+ *   `slots` is the count the shop size gives, for the field's placeholder; `rarity.tier` the
+ *   rarity the shop size sells, the select's default.
+ */
+export function sourcesRow({ restock, sourced, settingOn, preset, clock = "restock", tier }) {
   if (!settingOn || !preset) return null;
-  return { value: restock.sources ?? "", count: sourced?.count ?? 0, packs: sourced?.packs ?? [], field: clock !== "magic" };
+  return {
+    value: restock.sources ?? "", field: clock !== "magic",
+    countValue: restock.sourcesCount == null ? "" : String(restock.sourcesCount), slots: slotsOf(clock, tier),
+    count: sourced?.count ?? 0, books: sourced?.books ?? [],
+    rarity: clock === "magic" ? { value: restock.sourcesRarity ?? "", tier: tierRarity(tier) } : null
+  };
 }
 
 /** A time of day as minutes past midnight on `calendar`'s clock. */

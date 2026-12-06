@@ -151,6 +151,10 @@ const restockShape = (table, required = []) => shape({
   // #251: the formula every good drawn from the GM's ticked sources rolls; absent, like null, rolls
   // each good's own price band
   sources: nullOr(formula),
+  // #251: how many goods a restock draws from them, null (or absent) for the shop size's own;
+  // and, on the magic clock, how far up the rarities they reach, null for the size's own.
+  sourcesCount: nullOr(check(v => isInt(v, 0, Infinity), "must be a whole number, 0 or more")),
+  sourcesRarity: nullOr(oneOf(["veryRare", "legendary"])),
   onOpen: bool,
   every: (v, path, errors) => {
     if (v === "never" || isInt(v, 1, Infinity)) return;
