@@ -14,11 +14,12 @@ than for the code. Reference the issue or PR it closes.
 ### Added
 
 - Shops can stock from your own sources. Turn on *Shops stock from your
-  sources* and each restock adds up to 2, 4 or 6 everyday items
-  (village, town, city) and up to 1, 2 or 3 magic ones from the Item
-  compendiums ticked in dnd5e's Configure Sources to the shops that deal
-  in them: a homebrew sword at the smith, a potion at the alchemist.
-  Each shop can set its own count in Settings → Restock, and its magic
+  sources* and each restock adds 1% (village), 2% (town) or 5% (city) of
+  the everyday items, and of the magic ones, from the Item compendiums
+  ticked in dnd5e's Configure Sources to the shops that deal in them:
+  a homebrew sword at the smith, a potion at the alchemist. A fraction of
+  an item is a chance of one. Each shop can set its own count in
+  Settings → Restock, a number like 10 or a share like 5%, and its magic
   shelf can reach very rare goods (1 restock in 20) or legendary ones
   (1 in 50) whatever the shop's size; artifacts are never stocked.
   Untick SRD 5.2 and a shop sells a ticked book's copy of each good
