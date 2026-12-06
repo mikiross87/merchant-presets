@@ -18,12 +18,17 @@ than for the code. Reference the issue or PR it closes.
   (village, town, city) and up to 1, 2 or 3 magic ones from the Item
   compendiums ticked in dnd5e's Configure Sources to the shops that deal
   in them: a homebrew sword at the smith, a potion at the alchemist.
+  Each shop can set its own count in Settings → Restock, and its magic
+  shelf can reach very rare goods (1 restock in 20) or legendary ones
+  (1 in 50) whatever the shop's size; artifacts are never stocked.
   Untick SRD 5.2 and a shop sells a ticked book's copy of each good
   instead, or stops selling it if no book has one; untick Merchant Goods
   and the meals, lodging and services leave. Settings → Restock shows
-  the goods drawn, the packs they came from and one quantity formula for
-  them. Shops on a stock table of your own, or set to top up, are left
-  as they are. On in new worlds; a world whose shops are already trading
+  what the last restock drew and from which books, lists those goods at
+  the top of the quantity list, and names the unticked book on each line
+  that is off. Compendiums holding classes or subclasses are not read.
+  Shops on a stock table of your own, or set to top up, are left as
+  they are. On in new worlds; a world whose shops are already trading
   keeps it off until you turn it on (#251).
 
 ### Changed

@@ -127,9 +127,11 @@ you make it, and every open window reprices at once:
 - **Won't buy**: item types and kinds of goods the shop turns away.
 - **Hours**: when it opens and closes, or open around the clock.
 - **Restock**: how often, whether it re-rolls or tops up, and *Restock now*.
-  With *Shops stock from your sources* on, it also shows the goods the last
-  restock drew from your sources, the packs they came from, one quantity
-  formula for all of them, and any line switched off because its source is
+  With *Shops stock from your sources* on, it also sets how many goods at
+  most a restock draws from your sources (the shop's size decides while it's
+  blank), how many of each, and on the magic side the highest rarity; it shows
+  what the last restock drew and from which books, lists those goods at the top
+  of the quantity list, and marks any line switched off because its book is
   unticked.
 - **Players can visit**, and **Reset to preset** to put the shop back as it
   shipped (its deals stay).
@@ -376,9 +378,12 @@ boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
   with gear, containers and trinkets at the general store. A Village draws up
   to 2 everyday goods, a Town up to 4 and a City up to 6 at each restock, and
   magic items up to 1, 2 and 3, at the same odds as the shipped ones (common
-  anywhere, uncommon in towns and cities, rare in cities only). Items that
-  duplicate an SRD item, cost nothing, or are rarer than the settlement sells
-  are left out.
+  anywhere, uncommon in towns and cities, rare in cities only); a shop's
+  Restock settings can set its own count. A shop's magic shelf can be raised to
+  very rare goods, found 1 restock in 20, or legendary ones as well, 1 in 50,
+  whatever its size; artifacts are never stocked. Items that duplicate an SRD
+  item, cost nothing, or are rarer than the shop sells are left out, and so
+  are compendiums that hold classes or subclasses.
 - **The shops' own lines follow the boxes too.** Untick SRD 5.2 and a shop
   sells a ticked book's copy of each good instead, or stops selling it while no
   ticked book has one. Untick *Merchant Goods* and the meals, lodging, services
