@@ -11,7 +11,7 @@ import { clockOf, isOpen, nextCloseAt } from "./schedule.mjs";
 import { effectiveRates } from "./pricing.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import { TIERS } from "./shop.mjs";
-import { slotsOf, tierRarity } from "./sources.mjs";
+import { defaultShare, parseCount, tierRarity } from "./sources.mjs";
 
 /** The item types a shop can refuse to buy: the physical ones, which are all a player can sell. */
 export const WONT_BUY_TYPES = ["weapon", "equipment", "consumable", "tool", "loot", "container"];
@@ -177,12 +177,11 @@ const CHANGES = {
     restock.sources = String(formula ?? "").trim() || null;
   },
   // How many goods at most a restock draws from the sources (live demo, 2026-12-06): a whole
-  // number, 0 or more; blank goes back to the shop size's own.
+  // number, or a share of the books like "5%"; blank goes back to the shop size's own share.
   sourcesCount(restock, { count }) {
-    const typed = String(count ?? "").trim();
-    if (typed === "") restock.sourcesCount = null;
-    else if (/^\d+$/.test(typed)) restock.sourcesCount = Number(typed);
-    else return "a count is a whole number, 0 or more";
+    const parsed = parseCount(count);
+    if (!parsed) return "a count is a whole number, 0 or more, or a share like 5%";
+    restock.sourcesCount = parsed.value;
   },
   // How far up the rarities the magic shelf reaches into the sources: blank is the shop size's own.
   sourcesRarity(restock, { rarity, clock }) {
@@ -424,17 +423,17 @@ export const stripes = (drawn, lines) => Array.from({ length: drawn + lines }, (
  * the magic clock's highest rarity, and what the last restock drew from which books. Null when the
  * world doesn't stock from sources or the shop's table is its own (a GM's table is theirs to curate).
  *
- * @param {{restock: {sources?: string|null, sourcesCount?: number|null, sourcesRarity?: string|null}, sourced?: {count: number, books: string[]}, settingOn: boolean, preset: boolean, clock?: "restock"|"magic", tier: "Village"|"Town"|"City"}} args
+ * @param {{restock: {sources?: string|null, sourcesCount?: number|string|null, sourcesRarity?: string|null}, sourced?: {count: number, books: string[]}, settingOn: boolean, preset: boolean, clock?: "restock"|"magic", tier: "Village"|"Town"|"City"}} args
  *   `sourced` is what the last restock wrote, undefined before the first one.
- * @returns {{value: string, field: boolean, countValue: string, slots: number, count: number, books: string[], rarity: {value: string, tier: string}|null}|null}
- *   `slots` is the count the shop size gives, for the field's placeholder; `rarity.tier` the
+ * @returns {{value: string, field: boolean, countValue: string, share: string, count: number, books: string[], rarity: {value: string, tier: string}|null}|null}
+ *   `share` is the share of the books the shop size draws ("2%"), for the field's placeholder; `rarity.tier` the
  *   rarity the shop size sells, the select's default.
  */
 export function sourcesRow({ restock, sourced, settingOn, preset, clock = "restock", tier }) {
   if (!settingOn || !preset) return null;
   return {
     value: restock.sources ?? "", field: clock !== "magic",
-    countValue: restock.sourcesCount == null ? "" : String(restock.sourcesCount), slots: slotsOf(clock, tier),
+    countValue: restock.sourcesCount == null ? "" : String(restock.sourcesCount), share: defaultShare(tier),
     count: sourced?.count ?? 0, books: sourced?.books ?? [],
     rarity: clock === "magic" ? { value: restock.sourcesRarity ?? "", tier: tierRarity(tier) } : null
   };

@@ -312,7 +312,7 @@
               <span class="mp-rate-label" data-pen="Sources count label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label"}}</span>
               {{!-- Blank is the shop size's own count, which the field shows as its placeholder. --}}
               <label class="mp-field {{#if restock.sources.countRefused}}is-refused{{/if}}" data-pen="Field Sources count">
-                <input type="text" data-pen="Sources count value" value="{{restock.sources.countValue}}" placeholder="{{restock.sources.slots}}" data-op="sourcesCount" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.countRefused}}aria-invalid="true"{{/if}} />
+                <input type="text" data-pen="Sources count value" value="{{restock.sources.countValue}}" placeholder="{{restock.sources.share}}" data-op="sourcesCount" aria-label="{{localize 'MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Label'}}" {{#if restock.sources.countRefused}}aria-invalid="true"{{/if}} />
               </label>
               <em class="mp-plain" data-pen="Sources count plain">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.CountPlain"}}</em>
             </div>

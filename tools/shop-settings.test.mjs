@@ -190,20 +190,26 @@ test("Sourced goods takes a formula on either clock, blank clears it, and a form
   assert.equal(Object.hasOwn(config.restock, "sources"), false);
 });
 
-test("Sourced goods' count is a whole number on either clock, blank is the tier's slots, anything else is refused (#251)", () => {
+test("Sourced goods' count is a whole number or a percentage on either clock, blank is the tier's share, anything else is refused (#251)", () => {
   let config = applied(preset190, { op: "sourcesCount", count: " 6 " });
   assert.equal(config.restock.sourcesCount, 6);
   config = applied(config, { op: "sourcesCount", count: 0 });
   assert.equal(config.restock.sourcesCount, 0, "0 stocks none from the sources");
+  config = applied(config, { op: "sourcesCount", count: " 2.50% " });
+  assert.equal(config.restock.sourcesCount, "2.5%", "a share is stored as the string, normalised");
+  config = applied(config, { op: "sourcesCount", count: "5%" });
+  assert.equal(config.restock.sourcesCount, "5%");
+  for (const count of ["0%", "100%"]) assert.equal(applied(config, { op: "sourcesCount", count }).restock.sourcesCount, count);
   config = applied(config, { op: "sourcesCount", count: "" });
   assert.equal(config.restock.sourcesCount, null);
   config = applied(config, { op: "sourcesCount", count: null });
   assert.equal(config.restock.sourcesCount, null);
-  for (const count of ["-1", -1, "1.5", 1.5, "lots", "1d4", NaN, "1e2"]) refused(config, { op: "sourcesCount", count });
+  for (const count of ["-1", -1, "1.5", 1.5, "lots", "1d4", NaN, "1e2", "101%", "5 %", "-5%"]) refused(config, { op: "sourcesCount", count });
   const magic = { ...preset190, magic: { ...preset190.restock, table: "RollTable.m" } };
   config = applied(magic, { op: "sourcesCount", count: "2", clock: "magic" });
   assert.equal(config.magic.sourcesCount, 2);
   assert.equal(Object.hasOwn(config.restock, "sourcesCount"), false);
+  assert.equal(applied(magic, { op: "sourcesCount", count: "3%", clock: "magic" }).magic.sourcesCount, "3%");
 });
 
 test("The highest rarity is the magic shelf's, very rare or legendary, blank for the tier's own (#251)", () => {
@@ -257,23 +263,24 @@ test("the sourced goods rows carry the count, the formula, what the last restock
   const sourced = { count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], goods: [], dropped: [] };
   const base = { restock, sourced, settingOn: true, preset: true, tier: "Town" };
   assert.deepEqual(sourcesRow(base), {
-    value: "1d4", field: true, countValue: "3", slots: 4, count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: null
+    value: "1d4", field: true, countValue: "3", share: "2%", count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: null
   });
   assert.equal(sourcesRow({ ...base, settingOn: false }), null);
   assert.equal(sourcesRow({ ...base, preset: false }), null);
   assert.deepEqual(sourcesRow({ ...base, restock: {}, sourced: undefined }),
-    { value: "", field: true, countValue: "", slots: 4, count: 0, books: [], rarity: null }, "before the first restock: the tier's slots");
+    { value: "", field: true, countValue: "", share: "2%", count: 0, books: [], rarity: null }, "before the first restock: the tier's share");
   assert.deepEqual(sourcesRow({ ...base, restock: { sources: null, sourcesCount: null } }), sourcesRow({ ...base, restock: {} }), "null is the same as absent");
   assert.equal(sourcesRow({ ...base, restock: { sourcesCount: 0 } }).countValue, "0");
-  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).slots), [2, 4, 6]);
+  assert.equal(sourcesRow({ ...base, restock: { sourcesCount: "5%" } }).countValue, "5%");
+  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).share), ["1%", "2%", "5%"]);
+  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier, clock: "magic" }).share), ["1%", "2%", "5%"], "the same on the magic shelf");
 });
 
-test("the magic clock's rows: no formula field, the tier's slots, and the highest rarity with the tier's own as default (#251)", () => {
+test("the magic clock's rows: no formula field, the tier's share, and the highest rarity with the tier's own as default (#251)", () => {
   const base = { restock: {}, sourced: { count: 1, books: ["Homebrew Wonders"] }, settingOn: true, preset: true, clock: "magic", tier: "Town" };
   assert.deepEqual(sourcesRow(base), {
-    value: "", field: false, countValue: "", slots: 2, count: 1, books: ["Homebrew Wonders"], rarity: { value: "", tier: "uncommon" }
+    value: "", field: false, countValue: "", share: "2%", count: 1, books: ["Homebrew Wonders"], rarity: { value: "", tier: "uncommon" }
   });
-  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).slots), [1, 2, 3]);
   assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).rarity.tier), ["common", "uncommon", "rare"]);
   assert.equal(sourcesRow({ ...base, restock: { sourcesRarity: "legendary" } }).rarity.value, "legendary");
   assert.equal(sourcesRow({ ...base, restock: { sourcesRarity: null } }).rarity.value, "");

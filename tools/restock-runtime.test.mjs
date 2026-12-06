@@ -744,6 +744,8 @@ async function setUpSources(prefix = "Armourer_Blacksmiths_Village_", { on = tru
   if (world.compendium.has(SRD_ARROWS)) world.compendium.get(SRD_ARROWS).system.quantity = 20;
   world.addPack(ARMOURY, { label: "Homebrew Armoury", docs: armouryDocs() });
   world.addPack(TRINKETS, { label: "Homebrew Trinkets", docs: trinketDocs() });
+  // A small pool's default share rounds to a chance of one good, so these shops take the whole pool unless a test says otherwise.
+  config.restock.sourcesCount = "100%";
   before?.(world, shop);
   await loadRuntime(world);   // the shop arrives, and its first roll is a restock
   const api = globalThis.game.modules.get("merchant-presets").api;
@@ -1093,20 +1095,26 @@ const relics = (rarity, n) => Array.from({ length: n }, (_, i) => ({ _id: `hb${r
   name: `${rarity} blade ${i}`, type: "weapon",
   system: { type: { value: "martialM" }, price: { value: 900, denomination: "gp" }, rarity, properties: ["mgc"], identifier: `${rarity}-blade-${i}`, quantity: 1 } }));
 
-test("a shop's own count replaces the tier's slots for what a restock draws from the sources (#251)", async () => {
+test("a shop's own count replaces the tier's share of the books: a number is fixed, a percentage is of the pool, blank is the tier's (#251)", async () => {
   const draw = async count => {
     const { shop, restock } = await setUpSources("Armourer_Blacksmiths_Village_", { before(world, shop) {
-      world.addPack("hb.many", { label: "Many", docs: Array.from({ length: 30 }, (_, i) => ({ _id: `hbMany${String(i).padStart(10, "0")}`, name: `Plain sword ${i}`, type: "weapon",
+      world.addPack("hb.many", { label: "Many", docs: Array.from({ length: 500 }, (_, i) => ({ _id: `hbMany${String(i).padStart(10, "0")}`, name: `Plain sword ${i}`, type: "weapon",
         system: { type: { value: "simpleM" }, price: { value: 5, denomination: "gp" }, rarity: "", properties: [], identifier: `plain-sword-${i}`, quantity: 1 } })) });
-      if (count !== undefined) shop.flags["merchant-presets"].shop.restock.sourcesCount = count;
+      const config = shop.flags["merchant-presets"].shop.restock;
+      if (count === undefined) delete config.sourcesCount;
+      else config.sourcesCount = count;
     } });
     await restock();
     return sourced(shop).restock.count;
   };
-  assert.equal(await draw(undefined), 2, "a Village's slots");
-  assert.equal(await draw(null), 2);
+  const village = await draw(undefined);
+  assert.ok(village >= 5 && village <= 6, `${village}: 1% of a pool of about 500`);
+  assert.equal(await draw(null), village, "null is the tier's share too, from the same seed");
   assert.equal(await draw(7), 7);
   assert.equal(await draw(0), 0);
+  const tenth = await draw("10%");
+  assert.ok(tenth >= 50 && tenth <= 51, `${tenth}: 10% of a pool of about 500`);
+  assert.equal(await draw("0%"), 0);
 });
 
 test("a magic shelf raised to very rare or legendary draws them, each 1 restock in 20 or 50; unraised it never does (#251)", async () => {

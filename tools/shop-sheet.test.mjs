@@ -2719,10 +2719,10 @@ test("the Deals foot has Call for a haggle beside Add deal, and a read-only prev
   assert.ok(foot.indexOf("callHaggle") < foot.indexOf("addDeal"));
 });
 
-test("the sources rows: the count's placeholder is the tier's slots, the Each formula's is by price, and only a row with a field shows one (#251, design XxxBG)", () => {
+test("the sources rows: the count's placeholder is the tier's share, the Each formula's is by price, and only a row with a field shows one (#251, design XxxBG)", () => {
   const hbs = readFileSync(new URL("../templates/parts/settings-tab.hbs", import.meta.url), "utf8");
   const count = hbs.match(/<input[^>]*data-op="sourcesCount"[^>]*>/)[0];
-  assert.match(count, /placeholder="\{\{restock\.sources\.slots\}\}"/, "blank is the shop size's own count");
+  assert.match(count, /placeholder="\{\{restock\.sources\.share\}\}"/, "blank is the shop size's own share");
   const each = hbs.match(/<input[^>]*data-op="sourcesQuantity"[^>]*>/)[0];
   assert.match(each, /placeholder="\{\{localize 'MERCHANT_PRESETS\.Shop\.Settings\.Restock\.Sources\.ByPrice'\}\}"/, "blank rolls each good's price band, not 1");
   const row = hbs.slice(hbs.indexOf('data-pen="Sources row"'), hbs.indexOf('data-pen="Sources packs"'));
@@ -2746,7 +2746,7 @@ test("the frames' words for the sources rows, as the design draws them (#251, de
   assert.deepEqual(
     [Sources.Label, Sources.CountPlain, Sources.RarityLabel, Sources.RarityPlain, Sources.Each, Sources.Drew, Sources.Configure, Sources.Off,
       Sources.Rarity.uncommon, Sources.Rarity.veryRare, Sources.Rarity.legendary],
-    ["From your sources", "goods at most, each restock", "Highest rarity", "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50", "Each",
+    ["From your sources", "of the goods in your books, each restock", "Highest rarity", "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50", "Each",
       "Last restock drew {count} goods from: {books}", "Configure Sources", "Off: {book} is unticked in Configure Sources",
       "Uncommon", "Very rare", "Legendary"]);
   assert.ok(NotCount.includes("{count}"));
@@ -2953,7 +2953,7 @@ test("Restock shows the From your sources rows with the count, the formula and w
   const { sheet } = openSources(t, { restock: { sources: "1d4", sourcesCount: 3 } });
   const { sources, quantities } = await restockOf(sheet);
   assert.deepEqual({ ...sources, rarity: undefined }, {
-    value: "1d4", field: true, countValue: "3", slots: 4, count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: undefined,
+    value: "1d4", field: true, countValue: "3", share: "2%", count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: undefined,
     drew: "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Drew", refused: null, countRefused: null });
   assert.deepEqual(quantities.map(q => [q.id, !!q.dropped]), [["r1", false], ["r2", true]]);
   assert.equal(quantities[1].book, "SRD 5.2", "the book that is unticked");
@@ -3030,7 +3030,7 @@ test("the sources field writes sourcesQuantity, and a formula that wouldn't roll
   assert.equal((await restockOf(sheet)).sources.refused, null, "blank clears the mark");
 });
 
-test("the count field writes sourcesCount, blank puts the tier's slots back, and a count that isn't a whole number is refused where it stands (#251)", async t => {
+test("the count field writes sourcesCount, blank puts the tier's share back, a number or a percentage is kept, and anything else is refused where it stands (#251)", async t => {
   const { sheet, shop } = openSources(t);
   await change(sheet, { op: "sourcesCount" }, { value: "7" });
   assert.equal(writtenShop(shop).restock.sourcesCount, 7);
@@ -3038,7 +3038,7 @@ test("the count field writes sourcesCount, blank puts the tier's slots back, and
   assert.equal(writtenShop(shop).restock.sourcesCount, null);
   sheet.render = () => {};
   const before = shop.updates.length;
-  for (const value of ["-1", "1.5", "lots", "1d4"]) {
+  for (const value of ["-1", "1.5", "lots", "1d4", "101%", "5 %"]) {
     await change(sheet, { op: "sourcesCount" }, { value });
     assert.equal(shop.updates.length, before, `${value}: nothing is saved`);
     const { sources } = await restockOf(sheet);
@@ -3047,6 +3047,8 @@ test("the count field writes sourcesCount, blank puts the tier's slots back, and
   await change(sheet, { op: "sourcesCount" }, { value: "0" });
   assert.equal(writtenShop(shop).restock.sourcesCount, 0, "0 is a count");
   assert.equal((await restockOf(sheet)).sources.countRefused, null, "a count that holds clears the mark");
+  await change(sheet, { op: "sourcesCount" }, { value: "2.50%" });
+  assert.equal(writtenShop(shop).restock.sourcesCount, "2.5%", "a share is kept as the string, normalised");
 });
 
 test("the Magic side shows the magic clock's own record, count, rarity and dropped lines (#251)", async t => {
@@ -3059,7 +3061,7 @@ test("the Magic side shows the magic clock's own record, count, rarity and dropp
   const restock = await restockOf(sheet);
   assert.equal(restock.sources.field, false, "no formula field: a magic find is always one copy");
   assert.equal(restock.sources.value, "1");
-  assert.deepEqual([restock.sources.countValue, restock.sources.slots, restock.sources.count, restock.sources.books], ["1", 2, 3, ["Homebrew Wonders"]]);
+  assert.deepEqual([restock.sources.countValue, restock.sources.share, restock.sources.count, restock.sources.books], ["1", "2%", 3, ["Homebrew Wonders"]]);
   assert.deepEqual(restock.sources.rarity.options.map(o => [o.id, o.selected]), [["", false], ["veryRare", true], ["legendary", false]]);
   assert.match(restock.sources.rarity.current, /Rarity\.veryRare$/);
   assert.deepEqual(restock.quantities.map(q => [q.id, !!q.dropped, q.book]), [["m1", false, undefined], ["m2", true, "Merchant Goods"]]);

@@ -349,8 +349,8 @@ test("a clock's own count of sourced goods and the magic shelf's highest rarity 
   const restock = over => validateShop({ version: SHOP_VERSION, restock: over }).ok;
   assert.equal(Object.hasOwn(shopFrom({ version: SHOP_VERSION }).restock, "sourcesCount"), false, "old configs stay as stored");
   assert.equal(Object.hasOwn(shopFrom({ version: SHOP_VERSION }).restock, "sourcesRarity"), false);
-  for (const count of [null, 0, 1, 12]) assert.ok(restock({ sourcesCount: count }), String(count));
-  for (const count of [-1, 1.5, "2", NaN]) assert.equal(restock({ sourcesCount: count }), false, String(count));
+  for (const count of [null, 0, 1, 12, "5%", "2.5%", "0%", "100%"]) assert.ok(restock({ sourcesCount: count }), String(count));
+  for (const count of [-1, 1.5, "2", NaN, "101%", "5 %", "-5%", "lots", "1d4", "%"]) assert.equal(restock({ sourcesCount: count }), false, String(count));
   for (const rarity of [null, "veryRare", "legendary"]) assert.ok(restock({ sourcesRarity: rarity }), String(rarity));
   for (const rarity of ["rare", "artifact", "Legendary", "", 3]) assert.equal(restock({ sourcesRarity: rarity }), false, String(rarity));
   assert.ok(validateShop({ version: SHOP_VERSION, magic: { table: "RollTable.m", sourcesCount: 3, sourcesRarity: "legendary" } }).ok);

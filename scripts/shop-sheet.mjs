@@ -35,6 +35,7 @@ import {
 
 import { accessModeOf, accessOf, canOpenOn, canVisit, gmCandidates, reachOnScene, tokensOf } from "./reach.mjs";
 import { isMigratable } from "./migrate.mjs";
+import { parseCount } from "./sources.mjs";
 
 const MODULE = "merchant-presets";
 const TEMPLATES = `modules/${MODULE}/templates`;
@@ -2378,9 +2379,9 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
       return;
     }
     if (formulaField) this._refused.delete(formulaField);
-    // The count of sourced goods is a whole number; one that isn't stays as typed, and says why.
+    // The count of sourced goods is a whole number or a share like 5%; one that isn't stays as typed, and says why.
     if (op === "sourcesCount") {
-      if (typed && !/^\d+$/.test(typed)) {
+      if (!parseCount(typed)) {
         this._refused.set(op, { value: typed, message: game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.NotCount", { count: typed }) });
         this.render({ parts: ["body"] });
         return;

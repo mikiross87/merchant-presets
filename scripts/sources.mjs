@@ -173,14 +173,46 @@ const COIN = { pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01 };
 /** 1 restock in N finds a magic item, by rarity as `[village, town, city]` (MAGIC_ODDS). */
 const MAGIC_ODDS = { common: [4, 3, 2], uncommon: [null, 6, 4], rare: [null, null, 10] };
 
-/** Lines a restock may add: mundane and magic, as `[village, town, city]`. */
-const SLOTS = { restock: [2, 4, 6], magic: [1, 2, 3] };
+/** The share of a shop's pool one restock draws from the sources, in percent, as `[village, town, city]`, on either clock. */
+const SHARES = [1, 2, 5];
 
-/** How many lines a restock of `clock` draws from the sources at this tier unless the shop sets its own count. */
-export function slotsOf(clock, tier) {
-  const slots = SLOTS[clock]?.[tierIndex(tier)];
-  if (slots === undefined) throw new Error(`Unknown stock clock: ${clock}`);
-  return slots;
+/** The share a shop of `tier` draws unless it sets its own count, as the field shows it ("2%"). */
+export function defaultShare(tier) {
+  return `${SHARES[tierIndex(tier)]}%`;
+}
+
+/**
+ * What a GM typed (or an op carries) for the count: `{value: null}` for blank, the tier's default;
+ * `{value: n}` for a whole number, a fixed count; `{value: "N%"}` for a percentage 0 to 100, decimals
+ * allowed, normalised ("2.50%" is "2.5%"). Null when it is none of these ("5 %" and "1.5" included).
+ */
+export function parseCount(typed) {
+  if (typed === null || typed === undefined) return { value: null };
+  if (typeof typed === "number") return Number.isInteger(typed) && typed >= 0 ? { value: typed } : null;
+  if (typeof typed !== "string") return null;
+  const text = typed.trim();
+  if (text === "") return { value: null };
+  if (/^[0-9]+$/.test(text)) return { value: Number(text) };
+  const share = /^([0-9]+(?:\.[0-9]+)?)%$/.exec(text);
+  const percent = share && Number(share[1]);
+  return share && percent <= 100 ? { value: `${percent}%` } : null;
+}
+
+/**
+ * How many goods one restock may draw from a pool of `pool` candidates: a fixed `count` as it is,
+ * else a share of the pool (the shop's "N%", or the tier's own). A fraction of a good is rounded by
+ * chance, `rand()` against its fractional part: 0.4 is a 40% chance of 1.
+ *
+ * @param {number|string|null} count  a whole number, a "N%" share, or null for the tier's share
+ * @param {{tier: "Village"|"Town"|"City", pool: number, rand: () => number}} opts
+ */
+export function drawCount(count, { tier, pool, rand }) {
+  if (typeof count === "number") return count;
+  const percent = parseFloat(count ?? defaultShare(tier));
+  // Rounded to 9 places so 2.5% of 40 is 1 and not 0.9999999999999999 plus a chance.
+  const share = Math.round(pool * percent / 100 * 1e9) / 1e9;
+  const whole = Math.floor(share);
+  return whole + (share > whole && rand() < share - whole ? 1 : 0);
 }
 
 function tierIndex(tier) {
@@ -230,16 +262,17 @@ function seeded(seed) {
 /**
  * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
  * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
- * and stops at the cap, a find being one copy. The cap is the tier's slots unless the shop sets
- * a `count` of its own (0 or more); `rarity` is what the shop's highest rarity was raised to.
+ * and stops at the cap, a find being one copy. The cap is `drawCount`: a share of the candidates
+ * (the tier's, unless the shop sets a `count` of its own, a number or a "N%"); `rarity` is what
+ * the shop's highest rarity was raised to.
  *
  * @param {{uuid: string, price: {value: number, denomination: string}, rarity: string}[]} candidates
- * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null, count?: number|null, rarity?: string|null}} opts
+ * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null, count?: number|string|null, rarity?: string|null}} opts
  * @returns {{uuid: string, formula: string}[]}
  */
 export function sampleSources(candidates, { tier, clock, seed, formula, count = null, rarity = null }) {
-  const cap = count ?? slotsOf(clock, tier);
   const rand = seeded(seed);
+  const cap = drawCount(count, { tier, pool: candidates.length, rand });
   const order = [...candidates];
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
