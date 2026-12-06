@@ -1314,7 +1314,10 @@ async function loadBundles() {
     ? new Set(tickedSources(game.settings.get("dnd5e", "packSourceConfiguration") ?? {})) : new Set();
   for (const pack of game.packs ?? []) {
     if (pack.documentName !== "Item" || (pack.metadata?.packageName !== "dnd5e" && !sources.has(pack.collection))) continue;
-    const index = await pack.getIndex({ fields: ["system.quantity"] });
+    // One pack that can't be read is left out, as in readSources, rather than every bundle.
+    let index;
+    try { index = await pack.getIndex({ fields: ["system.quantity"] }); }
+    catch (err) { console.warn(`${MODULE} | could not index ${pack.collection} for bundles; its goods are left as they are`, err); continue; }
     for (const entry of index) if (entry.system?.quantity > 1) quantities.set(entry.uuid, entry.system.quantity);
   }
   bundleOf = bundleResolver(quantities);
