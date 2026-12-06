@@ -415,47 +415,71 @@ const toMagic = `app.element.querySelector('.mp-nav-link[data-section="restock"]
 const magicTab = openShop({ tab: "settings", autoRestock: true, before: magicShelf, then: toMagic });
 /**
  * Band 24 (#251, design XxxBG): Restock with the world stocking from its sources. Two world Item
- * packs, "Homebrew Armoury" and "Homebrew Trinkets" (made here if absent, a homebrew good in each),
- * ticked in Configure Sources; the sourced goods roll 1d4 each. The last restock's record says 12
- * goods came from both packs and the Bell line dropped: a Town restock draws at most 4, and only an
- * unticked SRD drops a line, which would drop every other line too, so the record is written as the
- * frame draws it.
+ * packs, "Homebrew Armoury" and "Homebrew Trinkets" (made here if absent, with the goods the frames
+ * show), ticked in Configure Sources. The last restock's record says 4 goods came from both packs
+ * and the Bell line dropped because SRD 5.2 is unticked: only an unticked SRD drops a line, which
+ * would drop every other line too, so the record is written as the frame draws it, and the four
+ * goods are on the shelf as that restock leaves them, Ironwood Glaive first.
  */
-const SOURCE_PACKS = [["Homebrew Armoury", "homebrew-armoury", { name: "Ironwood Glaive", type: "weapon",
-  system: { type: { value: "martialM" }, price: { value: 15, denomination: "gp" } } }],
-["Homebrew Trinkets", "homebrew-trinkets", { name: "Brass Whistle Charm", type: "equipment",
-  system: { type: { value: "trinket" }, price: { value: 2, denomination: "gp" } } }]];
+const homebrew = (name, type, system) => ({ name, type, system: { quantity: 1, rarity: "", properties: [], ...system } });
+const SOURCE_PACKS = [
+  ["Homebrew Armoury", "homebrew-armoury", [
+    homebrew("Ironwood Glaive", "weapon", { type: { value: "martialM" }, price: { value: 15, denomination: "gp" } }),
+    homebrew("Scale Hauberk", "equipment", { type: { value: "medium" }, price: { value: 50, denomination: "gp" } }),
+    homebrew("Stormglass Buckler", "equipment", { type: { value: "shield" }, price: { value: 300, denomination: "gp" }, rarity: "uncommon", properties: ["mgc"] }),
+    homebrew("Emberforged Axe", "weapon", { type: { value: "martialM" }, price: { value: 415, denomination: "gp" }, rarity: "uncommon", properties: ["mgc"] })]],
+  ["Homebrew Trinkets", "homebrew-trinkets", [
+    homebrew("Brass Whistle Charm", "equipment", { type: { value: "trinket" }, price: { value: 2, denomination: "gp" } }),
+    homebrew("Waxed Satchel", "loot", { type: { value: "gear" }, price: { value: 5, denomination: "gp" } })]]];
 /** Ticks SOURCE_PACKS in Configure Sources, making each if absent (an in-page statement). */
 const tickSources = `const Packs = foundry.documents.collections.CompendiumCollection;
   const ticked = foundry.utils.deepClone(game.settings.get("dnd5e", "packSourceConfiguration") ?? {});
-  for (const [label, name, item] of ${JSON.stringify(SOURCE_PACKS)}) {
+  for (const [label, name, items] of ${JSON.stringify(SOURCE_PACKS)}) {
     let pack = game.packs.get(\`world.\${name}\`);
     if (!pack) {
       pack = await Packs.createCompendium({ type: "Item", label, name });
-      await Item.create(item, { pack: pack.collection });
+      await Item.createDocuments(items, { pack: pack.collection });
     }
     ticked[pack.collection] = true;
   }
   await game.settings.set("dnd5e", "packSourceConfiguration", ticked);`;
+/**
+ * Puts goods on the shop's shelf as a sourced restock leaves them (an in-page statement, `shop` in
+ * scope): `[name, book, quantity, sort, new]` rows, drawn by the clock's key, and the clock's record.
+ * They go with the frames' other extras (`fixtureExtra`).
+ */
+const sourcedShelf = (clock, rows, dropped) => `{
+  const all = Object.fromEntries(${JSON.stringify(SOURCE_PACKS)}.flatMap(([, , items]) => items.map(i => [i.name, i])));
+  const shelf = shop.flags["merchant-presets"].shelf;
+  const key = ${JSON.stringify(clock)} === "magic" ? \`\${shelf}/magic\` : shelf;
+  await shop.createEmbeddedDocuments("Item", ${JSON.stringify(rows)}.map(([name, , quantity, sort, isNew]) => foundry.utils.mergeObject(foundry.utils.deepClone(all[name]),
+    { sort, "system.quantity": quantity, "flags.merchant-presets": { drawn: key, newAt: isNew ? ${opening(0)} : null, fixtureExtra: true } })));
+  const books = [...new Set(${JSON.stringify(rows.map(r => r[1]))})].sort();
+  await shop.update({ "flags.merchant-presets.sourced.${clock}": _replace({ count: ${rows.length}, books,
+    goods: ${JSON.stringify(rows.map(([name, book]) => ({ name, book })))}, dropped: [${dropped}] }) });
+}`;
 const sourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
   before: withoutDeals + restocked(0) + newBadges(true) + `await shop.update({ "flags.merchant-presets.schedule": { lastRestock: ${opening(0)}, dueAt: ${opening(-7)}, every: 7 } });
   ${tickSources}
   const bell = (await fromUuid(shop.flags["merchant-presets"].shop.restock.table)).results.find(r => r.name === "Bell");
-  await shop.update({ "flags.merchant-presets.shop.restock.sources": "1d4",
-    "flags.merchant-presets.sourced.restock": _replace({ count: 12, packs: ${JSON.stringify(SOURCE_PACKS.map(([label]) => label))}, dropped: [bell.id] }) });
+  await shop.update({ "flags.merchant-presets.shop.restock.sources": null, "flags.merchant-presets.shop.restock.sourcesCount": null });
+  ${sourcedShelf("restock", [["Ironwood Glaive", "Homebrew Armoury", 3, 1], ["Brass Whistle Charm", "Homebrew Trinkets", 6, 2],
+    ["Scale Hauberk", "Homebrew Armoury", 1, 3], ["Waxed Satchel", "Homebrew Trinkets", 4, 4]], "{ id: bell.id, book: \"SRD 5.2\" }")}
   shop.sheet._settingsSection = "restock";`,
   then: `app.element.querySelector('.mp-nav-link[data-section="restock"]').click();` });
 /**
  * Band 24's Magic side (#251, design AOQGD): band 22's magic shelf with the world stocking from its
- * sources. The magic clock's last restock drew 2 goods from Homebrew Armoury and dropped the
- * Shortsword +1 line; neither homebrew good is magic and only an unticked SRD drops a line, so the
- * record is written as the frame draws it.
+ * sources. The magic clock's last restock drew 2 goods from Homebrew Armoury (Stormglass Buckler and
+ * Emberforged Axe, the axe New) and dropped the Shortsword +1 line because SRD 5.2 is unticked; only
+ * an unticked SRD drops a line, so the record is written as the frame draws it. The Longsword +1
+ * stays on the shelf, no longer New: the axe is what players see first.
  */
 const magicSourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
   before: magicShelf + `
+  await shop.items.getName("Longsword +1").update({ "flags.merchant-presets.newAt": null });
   ${tickSources}
   const shortsword = (await fromUuid(shop.flags["merchant-presets"].shop.magic.table)).results.find(r => r.name === "Shortsword +1");
-  await shop.update({ "flags.merchant-presets.sourced.magic": _replace({ count: 2, packs: ["Homebrew Armoury"], dropped: [shortsword.id] }) });`,
+  ${sourcedShelf("magic", [["Stormglass Buckler", "Homebrew Armoury", 1, 500], ["Emberforged Axe", "Homebrew Armoury", 1, 400, true]], "{ id: shortsword.id, book: \"SRD 5.2\" }")}`,
   then: toMagic });
 /** The Storefront's bill: the frames' three lines. The player's frame can't clear deals; a GM frame run first does. */
 const BASKET = [["Longsword", 1], ["Handaxe", 2], ["Javelin", 10]];
