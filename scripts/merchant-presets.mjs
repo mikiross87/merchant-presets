@@ -21,7 +21,7 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
-import { excluded, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
+import { bookName, excluded, holdsClasses, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
 import { onPresetTable } from "./shop-settings.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import {
@@ -316,7 +316,7 @@ for (const hook of ["createSetting", "updateSetting"]) {
  * Every Item pack Configure Sources leaves ticked (never ours or the system's), indexed, with the
  * SRD's identifiers to keep its reprints out. Read on first use, kept until Configure Sources changes.
  *
- * @returns {Promise<{config: object, packs: Map<string, {label: string, entries: object[]}>, srdIdentifiers: Set<string>}>}
+ * @returns {Promise<{config: object, packs: Map<string, {book: string, entries: object[]}>, srdIdentifiers: Set<string>}>}
  */
 function sourceIndex() {
   sourceCache ??= readSources().catch(err => { sourceCache = null; throw err; });
@@ -327,6 +327,14 @@ function sourceIndex() {
 function tickedSources(config) {
   const all = [...(game.packs ?? [])];
   return scannablePacks(all.map(p => ({ collection: p.collection, packageName: p.metadata?.packageName, documentName: p.documentName })), config);
+}
+
+/** The name of the book a pack is, as Configure Sources shows it (`bookName`): what Settings says a good came from. */
+function bookOf(collection) {
+  const pack = game.packs.get(collection);
+  const { packageType, packageName, label, flags } = pack?.metadata ?? {};
+  return bookName({ packageType, packageName, label: pack?.title ?? label ?? collection,
+    packageTitle: game.modules?.get(packageName)?.title, sourceBook: flags?.dnd5e?.sourceBook });
 }
 
 async function readSources() {
@@ -341,7 +349,9 @@ async function readSources() {
     // dnd5e's index may hand `system.properties` back as an array or a set, and a pack made before
     // dnd5e 3.0 as an object of flags: each becomes an array, so one old pack never stops a restock.
     const entries = [...index].map(e => ({ ...e, system: { ...e.system, properties: propertiesOf(e) } }));
-    packs.set(collection, { label: pack.metadata?.label ?? collection, entries });
+    // A book's class pack (Grim Hollow's class features, Decoctions among them) holds no goods.
+    if (holdsClasses(entries)) continue;
+    packs.set(collection, { book: bookOf(collection), entries });
   }
   const srd = game.packs.get("dnd5e.equipment24");
   const srdIndex = srd ? await srd.getIndex({ fields: ["system.identifier"] }) : [];
@@ -372,20 +382,22 @@ async function sourcesFor(actor, shop, clock, config, table, seed) {
   if (!game.settings.get(MODULE, "stockFromSources")) return null;
   const kind = await sourcingKind(actor, shop, clock, config, table);
   if (!kind) return null;
-  return { kind, clock, tier: shop.tier, seed, index: await sourceIndex() };
+  // The shop's own count, and on the magic clock how far up the rarities it reaches.
+  return { kind, clock, tier: shop.tier, seed, index: await sourceIndex(),
+    count: config.sourcesCount ?? null, rarity: clock === "magic" ? config.sourcesRarity ?? null : null };
 }
 
 /**
  * The goods from the sources a shop of `kind` sells on this clock: routed to it, not left out, and
- * magic for the magic clock, mundane for the everyday one, each with its pack's label.
+ * magic for the magic clock, mundane for the everyday one, each with its book's name.
  */
-function sourcedCandidates({ kind, clock, tier, index }) {
+function sourcedCandidates({ kind, clock, tier, rarity, index }) {
   const candidates = [];
-  for (const { label, entries } of index.packs.values()) {
+  for (const { book, entries } of index.packs.values()) {
     for (const entry of entries) {
-      if (routeOf(entry) !== kind || excluded(entry, { srdIdentifiers: index.srdIdentifiers, tier })) continue;
+      if (routeOf(entry) !== kind || excluded(entry, { srdIdentifiers: index.srdIdentifiers, tier, rarity })) continue;
       if (isMagic(entry) !== (clock === "magic")) continue;
-      candidates.push({ uuid: entry.uuid, name: entry.name, price: entry.system?.price, rarity: entry.system?.rarity ?? "", magic: isMagic(entry), label });
+      candidates.push({ uuid: entry.uuid, name: entry.name, price: entry.system?.price, rarity: entry.system?.rarity ?? "", magic: isMagic(entry), book });
     }
   }
   return candidates;
@@ -410,9 +422,10 @@ async function drawOf(doc, uuid, formula) {
  *
  * With `sources` (`sourcesFor`, #251), a line whose pack Configure Sources leaves unticked draws a
  * ticked book's reprint, or is dropped; then the sample drawn from the sources joins the draw. What
- * it took is noted on `sources.sourced` (`{count, packs, dropped}`) for Settings to show: the sourced
- * goods that reach the shelf (in stock, and not named like a good drawn before it, which wins the
- * shelf, schedule.mjs `dedupedByName`) and their packs' labels. A sourced good whose document has
+ * it took is noted on `sources.sourced` (`{count, books, goods, dropped}`) for Settings to show: the
+ * sourced goods that reach the shelf (in stock, and not named like a good drawn before it, which
+ * wins the shelf, schedule.mjs `dedupedByName`) as `goods` (`{name, book}`), their count and books'
+ * names, and the lines dropped (`{id, book}`, the book being the unticked one). A sourced good whose document has
  * gone is simply left out: it never holds a restock up.
  */
 async function drawsFor(table, restock, sources = null) {
@@ -430,7 +443,7 @@ async function drawsFor(table, restock, sources = null) {
       // Configure Sources doesn't stop fromUuid, so the line's own item still says what it is.
       const own = await fromUuid(uuid).catch(() => null);
       const line = resolveLine(uuid, { type: own?.type, identifier: own?.system?.identifier ?? "" }, { ticked, indexes });
-      if (line.status === "dropped") { dropped.push(id); continue; }
+      if (line.status === "dropped") { dropped.push({ id, book: bookOf(pack) }); continue; }
       uuid = line.uuid;
     }
     const doc = await fromUuid(uuid).catch(() => null);
@@ -442,20 +455,20 @@ async function drawsFor(table, restock, sources = null) {
   }
   if (!sources) return draws;
   const candidates = sourcedCandidates(sources);
-  const labels = new Map(candidates.map(c => [c.uuid, c.label]));
-  const lines = sampleSources(candidates, { tier: sources.tier, clock: sources.clock, seed: sources.seed, formula: restock.sources ?? null });
+  const books = new Map(candidates.map(c => [c.uuid, c.book]));
+  const lines = sampleSources(candidates, { tier: sources.tier, clock: sources.clock, seed: sources.seed, formula: restock.sources ?? null,
+    count: sources.count, rarity: sources.rarity });
   const names = new Set(draws.map(d => d.name));
-  let count = 0;
-  const packs = new Set();
+  const goods = [];
   for (const line of lines) {
     const doc = await fromUuid(line.uuid).catch(() => null);
     if (!doc) continue;
     const draw = await drawOf(doc, line.uuid, line.formula);
-    if (!names.has(draw.name) && draw.quantity > 0) { count++; packs.add(labels.get(line.uuid)); }
+    if (!names.has(draw.name) && draw.quantity > 0) goods.push({ name: draw.name, book: books.get(line.uuid) });
     names.add(draw.name);
     draws.push(draw);
   }
-  sources.sourced = { count, packs: [...packs].sort(), dropped };
+  sources.sourced = { count: goods.length, books: [...new Set(goods.map(g => g.book))].sort(), goods, dropped };
   return draws;
 }
 

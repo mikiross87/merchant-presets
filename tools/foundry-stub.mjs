@@ -161,7 +161,8 @@ export function createWorld() {
     },
     // The goods pack's index, as Foundry loads it at startup: the ids _source/goods ships. Other
     // packs only once a test adds them (`addPack`); the goods pack itself is never listed.
-    packs: Object.assign([], { get(id) { return this.find(p => p.collection === id) ?? (id === "merchant-presets.goods" ? { index: goodsIndex() } : undefined); } }),
+    packs: Object.assign([], { get(id) { return this.find(p => p.collection === id) ?? (id === "merchant-presets.goods"
+      ? { index: goodsIndex(), title: "Merchant Goods", metadata: { packageName: "merchant-presets", packageType: "module", label: "Merchant Goods" } } : undefined); } }),
     // The key itself: a test reads which text was asked for, not an English translation.
     i18n: { lang: "en", localize: key => key },
     world: { id: "stub-world" },
@@ -280,10 +281,13 @@ export function createWorld() {
    * An Item pack (#251), listed in `game.packs`: its index is `docs` with their uuids, each `getIndex`
    * call is counted on `calls.getIndex`, and each doc is served by `fromUuid` with a `toObject`.
    */
-  function addPack(collection, { packageName = collection.split(".")[0], label = collection, docs = [] } = {}) {
+  function addPack(collection, { packageName = collection.split(".")[0], packageType = "module", packageTitle, label = collection, sourceBook, docs = [] } = {}) {
     const entries = docs.map(d => ({ ...structuredClone(d), uuid: `Compendium.${collection}.Item.${d._id}` }));
     for (const entry of entries) compendium.set(entry.uuid, itemDoc(structuredClone(entry)));
-    const pack = { collection, documentName: "Item", metadata: { id: collection, packageName, label },
+    // A module's title is what its books are called (`bookName`).
+    if (packageTitle) globalThis.game.modules.set(packageName, { ...globalThis.game.modules.get(packageName), title: packageTitle });
+    const pack = { collection, documentName: "Item", title: label,
+      metadata: { id: collection, packageName, packageType, label, ...(sourceBook && { flags: { dnd5e: { sourceBook } } }) },
       async getIndex({ fields } = {}) { calls.getIndex.push({ collection, fields }); return entries; } };
     globalThis.game.packs.push(pack);
     return pack;

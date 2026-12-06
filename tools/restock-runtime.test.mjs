@@ -739,7 +739,7 @@ async function setUpSources(prefix = "Armourer_Blacksmiths_Village_", { on = tru
     }
   }
   srd.push({ _id: "phbamoArrows0000", name: "Arrows", type: "consumable", system: { identifier: "arrows", quantity: 20 } });
-  world.addPack("dnd5e.equipment24", { packageName: "dnd5e", label: "Equipment (SRD)", docs: srd.filter((d, i) => srd.findIndex(e => e._id === d._id) === i) });
+  world.addPack("dnd5e.equipment24", { packageName: "dnd5e", packageType: "system", sourceBook: "SRD 5.2", label: "Equipment", docs: srd.filter((d, i) => srd.findIndex(e => e._id === d._id) === i) });
   // The SRD's Arrows as the Fletcher's line serves them: a bundle of 20.
   if (world.compendium.has(SRD_ARROWS)) world.compendium.get(SRD_ARROWS).system.quantity = 20;
   world.addPack(ARMOURY, { label: "Homebrew Armoury", docs: armouryDocs() });
@@ -792,7 +792,11 @@ test("a preset shop's restock draws its sourced goods whole and stamped; unticki
   assert.equal(byName(shop, "Kite Shield").length, 1);
   assert.equal(byName(shop, "Shield of Warding").length, 0, "a magic item isn't an everyday good, and this shop has no magic clock");
   assert.equal(byName(shop, "Brass Whistle").length, 0, "a trinket goes to the General Store");
-  assert.deepEqual(sourced(shop).restock, { count: 2, packs: ["Homebrew Armoury"], dropped: [] });
+  const record = sourced(shop).restock;
+  assert.deepEqual({ ...record, goods: [...record.goods].sort((a, b) => a.name.localeCompare(b.name)) },
+    { count: 2, books: ["Homebrew Armoury"], dropped: [],
+      goods: [{ name: "Kite Shield", book: "Homebrew Armoury" }, { name: "Moonsteel Longsword", book: "Homebrew Armoury" }] },
+    "the goods drawn, each with its book's name");
 
   await shop.createEmbeddedDocuments("Item", [{ _id: "handAdded000002", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 }, flags: {} }]);
   const tess = world.character("tess", { items: [{ _id: "boughtSword0001", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 },
@@ -805,7 +809,7 @@ test("a preset shop's restock draws its sourced goods whole and stamped; unticki
   assert.equal(byName(shop, "Kite Shield").length, 0);
   assert.equal(tess.items.length, 1, "the bought copy stays");
   assert.deepEqual(drawnNames(shop), srdLines, "the curated lines are untouched");
-  assert.deepEqual(sourced(shop).restock, { count: 0, packs: [], dropped: [] });
+  assert.deepEqual(sourced(shop).restock, { count: 0, books: [], goods: [], dropped: [] });
 });
 
 test("a GM's own table gets no sourced goods (#251)", async () => {
@@ -831,7 +835,8 @@ test("a preset table with an edited quantity or New lines still stocks from the 
   } });
   await restock();
   assert.equal(byName(shop, "Moonsteel Longsword").length, 1);
-  assert.deepEqual(sourced(shop).restock, { count: 2, packs: ["Homebrew Armoury"], dropped: [] });
+  assert.equal(sourced(shop).restock.count, 2);
+  assert.deepEqual(sourced(shop).restock.books, ["Homebrew Armoury"]);
 });
 
 test("unticking the SRD sells a ticked book's reprint in place of a line, and drops the lines nobody reprints (#251)", async () => {
@@ -846,8 +851,10 @@ test("unticking the SRD sells a ticked book's reprint in place of a line, and dr
   assert.ok(drawn(arrows[0]));
   assert.equal(api.bundleOf(arrows[0]), 20, "the reprint keeps its bundle of 20");
   assert.deepEqual(drawnNames(shop), ["Arrows"], "every other line is SRD-only, and drops");
-  assert.equal(sourced(shop).restock.dropped.length, 16);
-  assert.ok(!sourced(shop).restock.dropped.includes("ow3T8BuYwdTVUwFA"), "the Arrows line isn't dropped");
+  const dropped = sourced(shop).restock.dropped;
+  assert.equal(dropped.length, 16);
+  assert.ok(!dropped.some(d => d.id === "ow3T8BuYwdTVUwFA"), "the Arrows line isn't dropped");
+  assert.ok(dropped.every(d => d.book === "SRD 5.2"), "each names the unticked book as Configure Sources tags it");
 });
 
 test("unticking Merchant Goods drops the meals, lodging and services (#251)", async () => {
@@ -889,7 +896,7 @@ test("unticking Merchant Goods drops our magic breastplates though a ticked pack
   const onMagic = shop.items.filter(i => i.flags?.["merchant-presets"]?.drawn === magicShelf);
   assert.ok(!onMagic.some(i => i._stats?.compendiumSource === HB_BREASTPLATE), "nothing reprinted onto the magic shelf");
   assert.ok(!onMagic.some(i => /Breastplate/.test(i.name)), "our breastplates are gone");
-  for (const r of ours) assert.ok(sourced(shop).magic.dropped.includes(r.id ?? r._id), `${r.name} is dropped`);
+  for (const r of ours) assert.ok(sourced(shop).magic.dropped.some(d => d.id === (r.id ?? r._id) && d.book === "Merchant Goods"), `${r.name} is dropped, its book Merchant Goods`);
 });
 
 test("a source pack that keeps properties as an object of flags still stocks the shop (#251 review)", async () => {
@@ -978,7 +985,8 @@ test("the sourced count holds only goods that reach the shelf: a curated line of
   await restock();
   assert.equal(byName(shop, "Shield").length, 1);
   assert.equal(byName(shop, "Shield")[0]._stats.compendiumSource.startsWith("Compendium.dnd5e."), true, "the curated line keeps the shelf");
-  assert.deepEqual(sourced(shop).restock, { count: 1, packs: ["Homebrew Armoury"], dropped: [] });
+  assert.equal(sourced(shop).restock.count, 1);
+  assert.deepEqual(sourced(shop).restock.books, ["Homebrew Armoury"]);
 });
 
 /** The setting's own `onChange`, as Foundry calls it on a client: (value, options, userId of the writer). */
@@ -1078,4 +1086,68 @@ test("a stored choice of stock from sources is kept (#251)", async () => {
 test("stock from sources is decided once: a later load changes nothing (#251)", async () => {
   const { writes } = await loadForSourcesDefault({ shops: true, decided: true });
   assert.deepEqual(writes, []);
+});
+
+/** `n` goods the Armourer sells in one pack, each of `rarity` and magic. */
+const relics = (rarity, n) => Array.from({ length: n }, (_, i) => ({ _id: `hb${rarity}${String(i).padStart(4, "0")}`.slice(0, 16).padEnd(16, "x"),
+  name: `${rarity} blade ${i}`, type: "weapon",
+  system: { type: { value: "martialM" }, price: { value: 900, denomination: "gp" }, rarity, properties: ["mgc"], identifier: `${rarity}-blade-${i}`, quantity: 1 } }));
+
+test("a shop's own count replaces the tier's slots for what a restock draws from the sources (#251)", async () => {
+  const draw = async count => {
+    const { shop, restock } = await setUpSources("Armourer_Blacksmiths_Village_", { before(world, shop) {
+      world.addPack("hb.many", { label: "Many", docs: Array.from({ length: 30 }, (_, i) => ({ _id: `hbMany${String(i).padStart(10, "0")}`, name: `Plain sword ${i}`, type: "weapon",
+        system: { type: { value: "simpleM" }, price: { value: 5, denomination: "gp" }, rarity: "", properties: [], identifier: `plain-sword-${i}`, quantity: 1 } })) });
+      if (count !== undefined) shop.flags["merchant-presets"].shop.restock.sourcesCount = count;
+    } });
+    await restock();
+    return sourced(shop).restock.count;
+  };
+  assert.equal(await draw(undefined), 2, "a Village's slots");
+  assert.equal(await draw(null), 2);
+  assert.equal(await draw(7), 7);
+  assert.equal(await draw(0), 0);
+});
+
+test("a magic shelf raised to very rare or legendary draws them, each 1 restock in 20 or 50; unraised it never does (#251)", async () => {
+  const found = async (raised, rarity) => {
+    const { shop, restock } = await setUpSources("Armourer_Blacksmiths_Town_", { before(world, shop) {
+      world.addPack("hb.relics", { label: "Relics", docs: [...relics("veryRare", 400), ...relics("legendary", 400), ...relics("artifact", 40)] });
+      const magic = shop.flags["merchant-presets"].shop.magic;
+      magic.sourcesCount = 1000;
+      if (raised) magic.sourcesRarity = raised;
+    } });
+    await restock("magic");
+    const goods = sourced(shop).magic.goods.map(g => g.name);
+    return { total: goods.length, of: goods.filter(n => n.startsWith(rarity)).length, artifacts: goods.filter(n => n.startsWith("artifact")).length,
+      legendary: goods.filter(n => n.startsWith("legendary")).length };
+  };
+  const plain = await found(undefined, "veryRare");
+  assert.equal(plain.of + plain.legendary + plain.artifacts, 0, "the tier's own: a town sells uncommon at most");
+  const veryRare = await found("veryRare", "veryRare");
+  assert.ok(veryRare.of > 5 && veryRare.of < 60, `${veryRare.of} of 400 very rare`);
+  assert.equal(veryRare.legendary + veryRare.artifacts, 0, "no legendary one");
+  const legendary = await found("legendary", "legendary");
+  assert.ok(legendary.of > 0 && legendary.of < veryRare.of + 10, `${legendary.of} of 400 legendary at 1 in 50`);
+  assert.equal(legendary.artifacts, 0, "an artifact never");
+});
+
+test("a class pack is not read for goods, and a book's name is its module's title or its world pack's label (#251)", async () => {
+  const { shop, restock } = await setUpSources("Armourer_Blacksmiths_Village_", { before(world, shop) {
+    world.addPack("hb.classes", { label: "Classes", docs: [
+      { _id: "hbClassAlchemist1", name: "Alchemist", type: "class", system: {} },
+      { _id: "hbClassBlade0001x", name: "Class Blade", type: "weapon",
+        system: { type: { value: "martialM" }, price: { value: 15, denomination: "gp" }, rarity: "", properties: [], identifier: "class-blade", quantity: 1 } }] });
+    world.addPack("hb.world", { label: "My Forge", packageName: "stub-world", packageType: "world", docs: [
+      { _id: "hbWorldAxe00001x", name: "Forge Axe", type: "weapon",
+        system: { type: { value: "martialM" }, price: { value: 10, denomination: "gp" }, rarity: "", properties: [], identifier: "forge-axe", quantity: 1 } }] });
+    globalThis.game.modules.set("hb", { title: "Homebrew Book" });
+    shop.flags["merchant-presets"].shop.restock.sourcesCount = 50;
+  } });
+  await restock();
+  assert.equal(byName(shop, "Class Blade").length, 0, "the class pack's goods stay off");
+  const goods = sourced(shop).restock.goods;
+  assert.ok(goods.some(g => g.name === "Moonsteel Longsword" && g.book === "Homebrew Book"), "a module's title");
+  assert.ok(goods.some(g => g.name === "Forge Axe" && g.book === "My Forge"), "a world pack's label");
+  assert.deepEqual(sourced(shop).restock.books, ["Homebrew Book", "My Forge"]);
 });
