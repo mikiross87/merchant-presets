@@ -952,6 +952,21 @@ test("a reprinted bundle keeps its size while the setting is on, and only its ti
   assert.equal(api.bundleOf(arrows), undefined, "unticked: not a source");
 });
 
+test("a ticked pack whose index can't be read leaves the other bundles working (#251 review)", async () => {
+  const { world, api } = await setUpSources(undefined, { on: false, before(world) {
+    world.addPack("hb.broken", { label: "Broken" }).getIndex = async () => { throw new Error("stub: broken pack"); };
+  } });
+  const arrows = { _stats: { compendiumSource: HB_ARROWS } };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    world.settings.stockFromSources = true;
+    await world.fire("updateSetting", { key: "merchant-presets.stockFromSources", value: true }, { value: true }, {}, "gm");
+    await tick();
+  } finally { console.warn = warn; }
+  assert.equal(api.bundleOf(arrows), 20, "the broken pack is left out, not every bundle");
+});
+
 test("a top-up shop takes nothing from the sources and doesn't follow the boxes (#251)", async () => {
   const { shop, restock, configure } = await setUpSources(undefined, { before(_world, shop) {
     shop.flags["merchant-presets"].shop.restock.mode = "topup";
