@@ -33486,6 +33486,68 @@
                               "children": [
                                 {
                                   "type": "frame",
+                                  "id": "wH2W4",
+                                  "name": "Sources count row",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "mATWh",
+                                      "name": "Sources count label",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": 80,
+                                      "content": "From your sources",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "sqkjj",
+                                      "name": "Field Sources count",
+                                      "width": 84,
+                                      "fill": "$surface-card",
+                                      "cornerRadius": 4,
+                                      "stroke": "$border-faint",
+                                      "strokeWidth": 1,
+                                      "padding": [
+                                        6,
+                                        10
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "EnBuw",
+                                          "name": "Sources count value",
+                                          "fill": "$text-secondary",
+                                          "content": "4",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 14,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "D5WSV5",
+                                      "name": "Sources count plain",
+                                      "fill": "$text-secondary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "goods at most, each restock",
+                                      "fontFamily": "$font-slip",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal",
+                                      "fontStyle": "italic"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
                                   "id": "EUXqd",
                                   "name": "Sources row",
                                   "width": "fill_container",
@@ -33499,7 +33561,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": 80,
-                                      "content": "From your sources",
+                                      "content": "Each",
                                       "fontFamily": "$font-body",
                                       "fontSize": 13,
                                       "fontWeight": "500"
@@ -33523,8 +33585,8 @@
                                           "type": "text",
                                           "id": "M9f0wf",
                                           "name": "Sources formula",
-                                          "fill": "$text-primary",
-                                          "content": "1d4",
+                                          "fill": "$text-secondary",
+                                          "content": "by price",
                                           "fontFamily": "$font-compact",
                                           "fontSize": 14,
                                           "fontWeight": "normal"
@@ -33538,7 +33600,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "for each of the 12 goods drawn",
+                                      "content": "how many of each; blank: the cheaper the good, the more come in",
                                       "fontFamily": "$font-slip",
                                       "fontSize": 14,
                                       "fontWeight": "normal",
@@ -33567,20 +33629,46 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Homebrew Armoury · Homebrew Trinkets",
+                                      "content": "Last restock drew 4 goods from: Homebrew Armoury, Homebrew Trinkets",
                                       "fontFamily": "$font-compact",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
                                     },
                                     {
-                                      "type": "icon",
-                                      "id": "lbjuz",
-                                      "name": "Sources configure",
-                                      "width": 14,
-                                      "height": 14,
-                                      "icon": "settings",
-                                      "library": "lucide",
-                                      "fill": "$text-secondary"
+                                      "type": "frame",
+                                      "id": "ZN0Ez",
+                                      "name": "Sources configure button",
+                                      "cornerRadius": 4,
+                                      "stroke": "$border-faint",
+                                      "strokeWidth": 1,
+                                      "gap": 5,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "n5DpDI",
+                                          "name": "Sources configure",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "settings",
+                                          "library": "lucide",
+                                          "fill": "$text-secondary"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "evYcg",
+                                          "name": "Sources configure label",
+                                          "fill": "$text-primary",
+                                          "content": "Configure Sources",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "500"
+                                        }
+                                      ]
                                     }
                                   ]
                                 }
@@ -33640,6 +33728,254 @@
                                   "fill": "$border-faint",
                                   "width": "fill_container",
                                   "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "fhCk2",
+                                  "name": "Sourced Ironwood Glaive",
+                                  "width": "fill_container",
+                                  "fill": "#00000000",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "XWZd2",
+                                      "name": "Ironwood Glaive name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Ironwood Glaive",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "KXKDC",
+                                      "name": "Ironwood Glaive book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Armoury",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "NO2gb",
+                                      "name": "Ironwood Glaive drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "t7sfz9",
+                                          "name": "Ironwood Glaive quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×3",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Se902",
+                                  "name": "Sourced Brass Whistle Charm",
+                                  "width": "fill_container",
+                                  "fill": "$surface-row-alt",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "J78Kd",
+                                      "name": "Brass Whistle Charm name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Brass Whistle Charm",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "k0NKVR",
+                                      "name": "Brass Whistle Charm book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Trinkets",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "a8p2dT",
+                                      "name": "Brass Whistle Charm drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "hATvm",
+                                          "name": "Brass Whistle Charm quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×6",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "mAZak",
+                                  "name": "Sourced Scale Hauberk",
+                                  "width": "fill_container",
+                                  "fill": "#00000000",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "e9vpCv",
+                                      "name": "Scale Hauberk name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Scale Hauberk",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "dpFv6",
+                                      "name": "Scale Hauberk book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Armoury",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "VfBix",
+                                      "name": "Scale Hauberk drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "mF797",
+                                          "name": "Scale Hauberk quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×1",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "ENklM",
+                                  "name": "Sourced Waxed Satchel",
+                                  "width": "fill_container",
+                                  "fill": "$surface-row-alt",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "DJ9Pb",
+                                      "name": "Waxed Satchel name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Waxed Satchel",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "ar0YC",
+                                      "name": "Waxed Satchel book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Trinkets",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "NQrrc",
+                                      "name": "Waxed Satchel drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "ZoWrP",
+                                          "name": "Waxed Satchel quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×4",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
                                 },
                                 {
                                   "type": "frame",
@@ -33727,7 +34063,7 @@
                                       "id": "n4n8F",
                                       "name": "Bell off reason",
                                       "fill": "$text-secondary",
-                                      "content": "Off: its source is unticked",
+                                      "content": "Off: SRD 5.2 is unticked in Configure Sources",
                                       "fontFamily": "$font-slip",
                                       "fontSize": 14,
                                       "fontWeight": "normal",
@@ -35078,7 +35414,7 @@
                       "id": "G571i",
                       "type": "ref",
                       "ref": "wUkvn",
-                      "name": "Preview Longsword",
+                      "name": "Preview Ironwood Glaive",
                       "width": "fill_container",
                       "padding": [
                         6,
@@ -35097,14 +35433,14 @@
                           "height": 32
                         },
                         "BZVOe": {
-                          "content": "Longsword",
+                          "content": "Ironwood Glaive",
                           "fontSize": 13
                         },
                         "p7o2oz": {
                           "enabled": false
                         },
                         "vYzUL": {
-                          "content": "7 left"
+                          "content": "3 left"
                         },
                         "UB234": {
                           "enabled": false
@@ -35576,6 +35912,143 @@
                               "children": [
                                 {
                                   "type": "frame",
+                                  "id": "K8G9EZ",
+                                  "name": "Sources count row",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "p5afK",
+                                      "name": "Sources count label",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": 80,
+                                      "content": "From your sources",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "h9e60",
+                                      "name": "Field Sources count",
+                                      "width": 84,
+                                      "fill": "$surface-card",
+                                      "cornerRadius": 4,
+                                      "stroke": "$border-faint",
+                                      "strokeWidth": 1,
+                                      "padding": [
+                                        6,
+                                        10
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "eGcaQ",
+                                          "name": "Sources count value",
+                                          "fill": "$text-secondary",
+                                          "content": "2",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 14,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "YGkLS",
+                                      "name": "Sources count plain",
+                                      "fill": "$text-secondary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "goods at most, each restock",
+                                      "fontFamily": "$font-slip",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal",
+                                      "fontStyle": "italic"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "JNLRH",
+                                  "name": "Sources rarity row",
+                                  "width": "fill_container",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "tU4n3",
+                                      "name": "Sources rarity label",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": 80,
+                                      "content": "Highest rarity",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "pnhkT",
+                                      "name": "Sources rarity select",
+                                      "width": 150,
+                                      "fill": "$surface-card",
+                                      "cornerRadius": 4,
+                                      "stroke": "$border-faint",
+                                      "strokeWidth": 1,
+                                      "gap": 6,
+                                      "padding": [
+                                        6,
+                                        10
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "e6z6wS",
+                                          "name": "Sources rarity value",
+                                          "fill": "$text-primary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "Uncommon",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "icon",
+                                          "id": "szXvW",
+                                          "name": "Sources rarity chevron",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "chevron-down",
+                                          "library": "lucide",
+                                          "fill": "$text-secondary"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Tt4iQ",
+                                      "name": "Sources rarity plain",
+                                      "fill": "$text-secondary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Town default; above it, very rare 1 restock in 20, legendary 1 in 50",
+                                      "fontFamily": "$font-slip",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal",
+                                      "fontStyle": "italic"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
                                   "id": "phjpg",
                                   "name": "Sources row",
                                   "width": "fill_container",
@@ -35589,7 +36062,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": 80,
-                                      "content": "From your sources",
+                                      "content": "Each",
                                       "fontFamily": "$font-body",
                                       "fontSize": 13,
                                       "fontWeight": "500"
@@ -35601,7 +36074,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "2 goods drawn",
+                                      "content": "one of each",
                                       "fontFamily": "$font-slip",
                                       "fontSize": 14,
                                       "fontWeight": "normal",
@@ -35630,20 +36103,46 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Homebrew Armoury",
+                                      "content": "Last restock drew 2 goods from: Homebrew Armoury",
                                       "fontFamily": "$font-compact",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
                                     },
                                     {
-                                      "type": "icon",
-                                      "id": "p0V82",
-                                      "name": "Sources configure",
-                                      "width": 14,
-                                      "height": 14,
-                                      "icon": "settings",
-                                      "library": "lucide",
-                                      "fill": "$text-secondary"
+                                      "type": "frame",
+                                      "id": "jQsqu",
+                                      "name": "Sources configure button",
+                                      "cornerRadius": 4,
+                                      "stroke": "$border-faint",
+                                      "strokeWidth": 1,
+                                      "gap": 5,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "jB26i",
+                                          "name": "Sources configure",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "settings",
+                                          "library": "lucide",
+                                          "fill": "$text-secondary"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "r0kOQN",
+                                          "name": "Sources configure label",
+                                          "fill": "$text-primary",
+                                          "content": "Configure Sources",
+                                          "fontFamily": "$font-body",
+                                          "fontSize": 12,
+                                          "fontWeight": "500"
+                                        }
+                                      ]
                                     }
                                   ]
                                 }
@@ -35703,6 +36202,130 @@
                                   "fill": "$border-faint",
                                   "width": "fill_container",
                                   "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "vF6Og",
+                                  "name": "Sourced Stormglass Buckler",
+                                  "width": "fill_container",
+                                  "fill": "#00000000",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "m0IR1",
+                                      "name": "Stormglass Buckler name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Stormglass Buckler",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "EmINQ",
+                                      "name": "Stormglass Buckler book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Armoury",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "ic9dY",
+                                      "name": "Stormglass Buckler drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "GClVS",
+                                          "name": "Stormglass Buckler quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×1",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "EyiNs",
+                                  "name": "Sourced Emberforged Axe",
+                                  "width": "fill_container",
+                                  "fill": "$surface-row-alt",
+                                  "gap": 10,
+                                  "padding": [
+                                    4,
+                                    10
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "x6sh1",
+                                      "name": "Emberforged Axe name",
+                                      "fill": "$text-primary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Emberforged Axe",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "yOxNv",
+                                      "name": "Emberforged Axe book",
+                                      "fill": "$text-secondary",
+                                      "content": "Homebrew Armoury",
+                                      "fontFamily": "$font-compact",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "TS6mP",
+                                      "name": "Emberforged Axe drawn",
+                                      "width": 84,
+                                      "padding": [
+                                        3,
+                                        8
+                                      ],
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "ZVf5s",
+                                          "name": "Emberforged Axe quantity",
+                                          "fill": "$text-secondary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
+                                          "content": "×1",
+                                          "fontFamily": "$font-compact",
+                                          "fontSize": 13,
+                                          "fontWeight": "700"
+                                        }
+                                      ]
+                                    }
+                                  ]
                                 },
                                 {
                                   "type": "frame",
@@ -35958,7 +36581,7 @@
                                       "id": "Leq7d",
                                       "name": "Shortsword +1 off reason",
                                       "fill": "$text-secondary",
-                                      "content": "Off: its source is unticked",
+                                      "content": "Off: SRD 5.2 is unticked in Configure Sources",
                                       "fontFamily": "$font-slip",
                                       "fontSize": 14,
                                       "fontWeight": "normal",
@@ -37078,7 +37701,7 @@
                       "id": "DfNTL",
                       "type": "ref",
                       "ref": "wUkvn",
-                      "name": "Preview Longsword +1",
+                      "name": "Preview Emberforged Axe",
                       "width": "fill_container",
                       "padding": [
                         6,
@@ -37097,7 +37720,7 @@
                           "height": 32
                         },
                         "BZVOe": {
-                          "content": "Longsword +1",
+                          "content": "Emberforged Axe",
                           "fontSize": 13
                         },
                         "p7o2oz": {
