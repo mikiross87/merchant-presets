@@ -10,6 +10,25 @@
 const RARITY_ORDER = ["", "common", "uncommon", "rare"];
 const TIER_CEILING = { Village: "common", Town: "uncommon", City: "rare" };
 
+/**
+ * What a GM can raise a shop's magic shelf to, above its tier's ceiling (live demo, 2026-12-06):
+ * each very rare good then turns up 1 restock in 20, each legendary one 1 in 50, in any tier.
+ * Artifacts never do. A higher choice takes in the lower one.
+ */
+const RAISED_ODDS = { veryRare: 20, legendary: 50 };
+const RAISED_ORDER = ["veryRare", "legendary"];
+
+/** The rarity a shop of this tier sells without being raised: `common`, `uncommon` or `rare`. */
+export function tierRarity(tier) {
+  const rarity = TIER_CEILING[tier];
+  if (!rarity) throw new Error(`Unknown shop tier: ${tier}`);
+  return rarity;
+}
+
+/** Whether a raised ceiling (`veryRare`, `legendary`, anything else is none) takes in this rarity. */
+const raisedTo = (raised, rarity) => RAISED_ORDER.includes(raised) && RAISED_ORDER.indexOf(rarity) >= 0
+  && RAISED_ORDER.indexOf(rarity) <= RAISED_ORDER.indexOf(raised);
+
 /** The packages whose packs are never scanned: ours, and all of the system's (SRD 5.1 included). */
 const OWN_PACKAGES = new Set(["merchant-presets", "dnd5e"]);
 
@@ -96,16 +115,18 @@ function routeStuff(entry, sub) {
 
 /**
  * Why an item stays off the shelves, or null: `"srd"` (a copy of an SRD item, matched by
- * `system.identifier`), `"unpriced"` (price 0 or missing), `"rarity"` (above what the tier sells).
+ * `system.identifier`), `"unpriced"` (price 0 or missing), `"rarity"` (above what the tier sells, or
+ * what the GM raised the shop to: `rarity` is `veryRare` or `legendary`, else the tier's own).
  *
  * @param {{system?: object}} entry
- * @param {{srdIdentifiers: Set<string>, tier: "Village"|"Town"|"City"}} ctx
+ * @param {{srdIdentifiers: Set<string>, tier: "Village"|"Town"|"City", rarity?: string|null}} ctx
  * @returns {"srd"|"unpriced"|"rarity"|null}
  */
-export function excluded(entry, { srdIdentifiers, tier }) {
+export function excluded(entry, { srdIdentifiers, tier, rarity: raised }) {
   const system = entry.system ?? {};
   if (system.identifier && srdIdentifiers.has(system.identifier)) return "srd";
   if (!(system.price?.value > 0)) return "unpriced";
+  if (raisedTo(raised, system.rarity)) return null;
   const at = RARITY_ORDER.indexOf(system.rarity ?? "");
   if (at < 0 || at > RARITY_ORDER.indexOf(TIER_CEILING[tier])) return "rarity";
   return null;
@@ -155,6 +176,13 @@ const MAGIC_ODDS = { common: [4, 3, 2], uncommon: [null, 6, 4], rare: [null, nul
 /** Lines a restock may add: mundane and magic, as `[village, town, city]`. */
 const SLOTS = { restock: [2, 4, 6], magic: [1, 2, 3] };
 
+/** How many lines a restock of `clock` draws from the sources at this tier unless the shop sets its own count. */
+export function slotsOf(clock, tier) {
+  const slots = SLOTS[clock]?.[tierIndex(tier)];
+  if (slots === undefined) throw new Error(`Unknown stock clock: ${clock}`);
+  return slots;
+}
+
 function tierIndex(tier) {
   const at = TIERS.indexOf(tier);
   if (at < 0) throw new Error(`Unknown shop tier: ${tier}`);
@@ -167,9 +195,14 @@ export function bandFormula(gp, tier) {
   return STOCK_BANDS.find(([under]) => gp < under)[1][at];
 }
 
-/** N for a magic find of this rarity at this tier, or null where no shop of that size stocks it. */
-export function rareOdds(rarity, tier) {
-  return MAGIC_ODDS[rarity]?.[tierIndex(tier)] ?? null;
+/**
+ * N for a magic find of this rarity at this tier, or null where no shop of that size stocks it.
+ * `raised` is what the GM raised the shop's highest rarity to, which opens very rare and legendary.
+ */
+export function rareOdds(rarity, tier, raised = null) {
+  const at = tierIndex(tier);
+  if (raisedTo(raised, rarity)) return RAISED_ODDS[rarity];
+  return MAGIC_ODDS[rarity]?.[at] ?? null;
 }
 
 /** A dnd5e price in gold pieces, or null when the value is not a non-negative number or the coin is unknown. */
@@ -197,15 +230,15 @@ function seeded(seed) {
 /**
  * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
  * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
- * and stops at the cap, a find being one copy.
+ * and stops at the cap, a find being one copy. The cap is the tier's slots unless the shop sets
+ * a `count` of its own (0 or more); `rarity` is what the shop's highest rarity was raised to.
  *
  * @param {{uuid: string, price: {value: number, denomination: string}, rarity: string}[]} candidates
- * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null}} opts
+ * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", seed: string, formula: string|null, count?: number|null, rarity?: string|null}} opts
  * @returns {{uuid: string, formula: string}[]}
  */
-export function sampleSources(candidates, { tier, clock, seed, formula }) {
-  const cap = SLOTS[clock]?.[tierIndex(tier)];
-  if (cap === undefined) throw new Error(`Unknown stock clock: ${clock}`);
+export function sampleSources(candidates, { tier, clock, seed, formula, count = null, rarity = null }) {
+  const cap = count ?? slotsOf(clock, tier);
   const rand = seeded(seed);
   const order = [...candidates];
   for (let i = order.length - 1; i > 0; i--) {
@@ -216,7 +249,7 @@ export function sampleSources(candidates, { tier, clock, seed, formula }) {
   for (const c of order) {
     if (lines.length >= cap) break;
     if (clock === "magic") {
-      const odds = rareOdds(c.rarity, tier);
+      const odds = rareOdds(c.rarity, tier, rarity);
       if (!odds || Math.floor(rand() * odds) !== 0) continue;
       lines.push({ uuid: c.uuid, formula: "1" });
     } else {
@@ -270,3 +303,29 @@ export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
 export function planSourcesDefault(stored, hasShops) {
   return !stored && hasShops ? false : null;
 }
+
+/**
+ * The name of the book a pack belongs to, as the GM knows it (live demo, 2026-12-06): a module's
+ * title, a world pack's own label, the system's `sourceBook` ("SRD 5.2", what dnd5e's Configure
+ * Sources tags the pack with) and our own packs' labels ("Merchant Goods", the box that
+ * turns our goods off). Where a title or book is missing, the pack's label.
+ *
+ * @param {{packageType: string, packageName: string, label: string, packageTitle?: string, sourceBook?: string}} pack
+ * @returns {string}
+ */
+export function bookName({ packageType, packageName, label, packageTitle, sourceBook }) {
+  const text = value => (typeof value === "string" && value.trim() ? value.trim() : null);
+  if (packageType === "system") return text(sourceBook) ?? label;
+  if (packageType === "world" || packageName === "merchant-presets") return label;
+  return text(packageTitle) ?? label;
+}
+
+/**
+ * Whether a pack's index holds classes or subclasses, so it is a book's class pack and not read
+ * for goods: Grim Hollow's class features include "Decoction" consumables that an Alchemist
+ * would stock.
+ *
+ * @param {{type?: string}[]} entries
+ * @returns {boolean}
+ */
+export const holdsClasses = entries => entries.some(e => e.type === "class" || e.type === "subclass");

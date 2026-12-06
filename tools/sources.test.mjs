@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, excluded, isMagic, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "../scripts/sources.mjs";
+import { bandFormula, bookName, excluded, holdsClasses, isMagic, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, slotsOf, tierRarity } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -293,4 +293,95 @@ test("the setting is on in a new world and off where shops already trade, once (
   assert.equal(planSourcesDefault(false, false), null);
   assert.equal(planSourcesDefault(true, true), null);
   assert.equal(planSourcesDefault(true, false), null);
+});
+
+test("a shop's own count replaces the slots, blank keeping them (#251 live demo)", () => {
+  const draw = (tier, count) => sampleSources(many(50), { tier, clock: "restock", seed: "s", formula: null, count }).length;
+  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, undefined)), [2, 4, 6]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, null)), [2, 4, 6]);
+  assert.deepEqual([draw("Village", 9), draw("Town", 1), draw("City", 0)], [9, 1, 0], "above the tier's slots too");
+  assert.equal(draw("Town", 80), 50, "never more than there are candidates");
+  const magic = sampleSources(many(50, { rarity: "common", magic: true }), { tier: "City", clock: "magic", seed: "a", formula: null, count: 1 });
+  assert.ok(magic.length <= 1);
+  assert.deepEqual(["Village", "Town", "City"].map(t => slotsOf("restock", t)), [2, 4, 6]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => slotsOf("magic", t)), [1, 2, 3]);
+  assert.throws(() => slotsOf("topup", "Town"), /clock/);
+});
+
+test("the highest rarity: the tier's own by default, tierRarity naming it", () => {
+  assert.deepEqual(["Village", "Town", "City"].map(tierRarity), ["common", "uncommon", "rare"]);
+  const at = (rarity, tier, raised) => excluded(priced({ rarity }), { ...ctx(tier), rarity: raised });
+  assert.equal(at("veryRare", "Village", undefined), "rarity");
+  assert.equal(at("veryRare", "Village", null), "rarity");
+  assert.equal(at("veryRare", "City", ""), "rarity");
+});
+
+test("raised to very rare, very rare goods pass in any tier and legendary ones still do not", () => {
+  const at = (rarity, tier) => excluded(priced({ rarity }), { ...ctx(tier), rarity: "veryRare" });
+  for (const tier of ["Village", "Town", "City"]) {
+    assert.equal(at("veryRare", tier), null, tier);
+    assert.equal(at("legendary", tier), "rarity", tier);
+    assert.equal(at("artifact", tier), "rarity", tier);
+  }
+  assert.equal(at("rare", "Village"), "rarity", "the lower rarities keep the tier's rule");
+  assert.equal(at("uncommon", "Village"), "rarity");
+  assert.equal(at("common", "Village"), null);
+});
+
+test("raised to legendary, very rare and legendary pass in any tier, an artifact never", () => {
+  const at = (rarity, tier) => excluded(priced({ rarity }), { ...ctx(tier), rarity: "legendary" });
+  for (const tier of ["Village", "Town", "City"]) {
+    assert.equal(at("veryRare", tier), null, tier);
+    assert.equal(at("legendary", tier), null, tier);
+    assert.equal(at("artifact", tier), "rarity", tier);
+  }
+  assert.equal(at("rare", "Town"), "rarity", "the lower rarities keep the tier's rule");
+});
+
+test("a rarity that isn't one of the two raises nothing", () => {
+  assert.equal(excluded(priced({ rarity: "veryRare" }), { ...ctx("City"), rarity: "artifact" }), "rarity");
+  assert.equal(excluded(priced({ rarity: "veryRare" }), { ...ctx("City"), rarity: "rare" }), "rarity");
+});
+
+test("very rare is found 1 restock in 20 and legendary 1 in 50, in any tier, only once raised", () => {
+  for (const tier of ["Village", "Town", "City"]) {
+    assert.equal(rareOdds("veryRare", tier), null, "not unless raised");
+    assert.equal(rareOdds("veryRare", tier, "veryRare"), 20);
+    assert.equal(rareOdds("veryRare", tier, "legendary"), 20);
+    assert.equal(rareOdds("legendary", tier, "veryRare"), null);
+    assert.equal(rareOdds("legendary", tier, "legendary"), 50);
+    assert.equal(rareOdds("artifact", tier, "legendary"), null);
+  }
+  assert.equal(rareOdds("common", "City", "legendary"), 2, "the lower rarities keep their odds");
+});
+
+test("a raised magic restock finds very rare goods, at about 1 in 20 each", () => {
+  const items = many(400, { rarity: "veryRare", magic: true });
+  const found = raised => sampleSources(items, { tier: "Village", clock: "magic", seed: "x", formula: null, count: 400, rarity: raised }).length;
+  assert.equal(found(undefined), 0);
+  const n = found("veryRare");
+  assert.ok(n > 5 && n < 45, `${n} of 400 at 1 in 20`);
+  const legendary = many(1000, { rarity: "legendary", magic: true });
+  const l = sampleSources(legendary, { tier: "City", clock: "magic", seed: "x", formula: null, count: 1000, rarity: "legendary" }).length;
+  assert.ok(l > 5 && l < 45, `${l} of 1000 at 1 in 50`);
+  assert.equal(sampleSources(legendary, { tier: "City", clock: "magic", seed: "x", formula: null, count: 1000, rarity: "veryRare" }).length, 0);
+});
+
+test("a book's name: a module's title, a world pack's label, the SRD's source book, our own pack's label", () => {
+  const pack = over => ({ collection: "x.y", packageType: "module", packageName: "x", label: "Armoury", packageTitle: "Homebrew Armoury Book", ...over });
+  assert.equal(bookName(pack({})), "Homebrew Armoury Book");
+  assert.equal(bookName(pack({ packageType: "world", packageName: "w", packageTitle: "My World" })), "Armoury");
+  assert.equal(bookName(pack({ packageType: "system", packageName: "dnd5e", label: "Equipment", packageTitle: "Dungeons & Dragons Fifth Edition", sourceBook: "SRD 5.2" })), "SRD 5.2");
+  assert.equal(bookName(pack({ packageType: "system", packageName: "dnd5e", label: "Equipment", packageTitle: "Dungeons & Dragons Fifth Edition" })), "Equipment", "no source book: the pack's label");
+  assert.equal(bookName(pack({ packageName: "merchant-presets", label: "Merchant Goods", packageTitle: "Merchant Presets" })), "Merchant Goods");
+  assert.equal(bookName(pack({ packageTitle: undefined })), "Armoury", "a module that is gone: the pack's label");
+  assert.equal(bookName(pack({ packageTitle: "  " })), "Armoury");
+});
+
+test("a pack holding classes or subclasses is not read for extras (Grim Hollow's class features)", () => {
+  assert.equal(holdsClasses([{ type: "feat" }, { type: "class" }]), true);
+  assert.equal(holdsClasses([{ type: "consumable" }, { type: "subclass" }]), true);
+  assert.equal(holdsClasses([{ type: "weapon" }, { type: "consumable" }, { type: "loot" }]), false);
+  assert.equal(holdsClasses([]), false);
+  assert.equal(holdsClasses([{ name: "no type" }]), false);
 });
