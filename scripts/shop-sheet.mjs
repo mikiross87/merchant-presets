@@ -16,7 +16,7 @@
 import { effectiveRates, itemPriceCp, payExact, totalCp } from "./pricing.mjs";
 import { mealsFeed, NUTRITION_MODULE } from "./nutrition.mjs";
 import { SHOP_DEFAULTS, STOCK_DEFAULTS, shopFrom, validateShop } from "./schema.mjs";
-import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, everyChoice, hoursSamples, onPresetTable, openMinutes, percentOf, quantityRows, sourcesRow, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
+import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, drawnRows, everyChoice, hoursSamples, onPresetTable, openMinutes, percentOf, quantityRows, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
 import { TIERS, tierOf } from "./shop.mjs";
 import { worldTerms } from "./trade-desk.mjs";
 import { activeDeal } from "./deals.mjs";
@@ -1969,8 +1969,16 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const lines = table ? [...(table.results ?? [])].filter(isItemLine).map(r => ({ id: r.id ?? r._id, name: r.name || r.text || r.description || "" })) : [];
     // From your sources (#251, band 24): only on a reroll clock still on its preset's table, as the restock treats it.
     const sourced = actor.flags?.[MODULE]?.sourced?.[clock];
-    const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"), clock,
+    const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"), clock, tier: shop.tier,
       preset: config.mode === "reroll" && onPresetTable(config, preset, clock) });
+    // What that restock drew and still sits on the shelf, listed above the table's lines (design XxxBG), and the book each dropped line is unticked in.
+    const shelf = actor.flags?.[MODULE]?.shelf;
+    const stamp = clock === "magic" ? magicKey(shelf) : shelf;
+    const drawn = sourcesLine && shelf ? drawnRows(sourced?.goods, [...actor.items].filter(i => i.flags?.[MODULE]?.drawn === stamp)
+      .map(i => ({ name: i.name, quantity: i.system?.quantity ?? 0 }))) : [];
+    const droppedBooks = sourcesLine ? new Map((sourced?.dropped ?? []).map(d => [d.id ?? d, d.book])) : undefined;
+    const rows = quantityRows(lines, config, droppedBooks);
+    const striped = stripes(drawn.length, rows.length);
     const { chip, formula } = everyChoice(config);
     // As the schedule's pills name it ("7 days"): the preset line (design aaJcp).
     // A dice formula in days too: "3d6+14 days" (#234, design wtrSi).
@@ -2078,14 +2086,15 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
         // Another table (#190): the world's, and the preset's wherever it lives (design GfO9j).
         tables: this.#tableChoices(config, preset ? clockOf(preset, clock) : null),
         canResetTable: !!preset?.[clock] && !tableIsPreset(config, clockOf(preset, clock)),
-        // Striped by place, so a line's refusal (design U9Jt8Z) shares its stripe.
-        quantities: quantityRows(lines, config, sourcesLine ? new Set(sourced?.dropped ?? []) : undefined).map((row, i) => {
+        // Striped by place, so a line's refusal (design U9Jt8Z) shares its stripe, and the drawn goods above the lines share the run.
+        drawn: drawn.map((row, i) => ({ ...row, key: row.name.toLocaleLowerCase(), alt: striped[i] })),
+        quantities: rows.map((row, i) => {
           const refused = this._refused.get(`quantity:${row.id}`);
-          return { ...row, key: row.name.toLocaleLowerCase(), alt: i % 2 === 1,
+          return { ...row, key: row.name.toLocaleLowerCase(), alt: striped[drawn.length + i],
+            offReason: row.dropped ? game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Off", { book: row.book }) : "",
             value: refused?.value ?? row.value, refused: refused?.message ?? null };
         }),
-        sources: sourcesLine && { ...sourcesLine, packNames: sourcesLine.packs.join(" · "), value: this._refused.get("sourcesQuantity")?.value ?? sourcesLine.value,
-          refused: this._refused.get("sourcesQuantity")?.message ?? null },
+        sources: sourcesLine && this.#sourcesContext(sourcesLine, shop.tier, !!sourced),
         newLines: this._refused.get("defaultQuantity")?.value ?? config.default ?? "",
         newLinesRefused: this._refused.get("defaultQuantity")?.message ?? null,
         find: this._quantityFilter ?? "",
@@ -2346,6 +2355,8 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
       quantity: async shop => ({ op, id: control.dataset.id, formula: value, preset: await this.#presetShop(shop) }),
       defaultQuantity: () => ({ op, formula: value }),
       sourcesQuantity: () => ({ op, formula: value }),
+      sourcesCount: () => ({ op, count: value }),
+      sourcesRarity: () => ({ op, rarity: value }),
       table: () => this.#tableChange(value),
       customersTable: () => this.#customersTableChange(value)
     }[op];
@@ -2367,6 +2378,15 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
       return;
     }
     if (formulaField) this._refused.delete(formulaField);
+    // The count of sourced goods is a whole number; one that isn't stays as typed, and says why.
+    if (op === "sourcesCount") {
+      if (typed && !/^\d+$/.test(typed)) {
+        this._refused.set(op, { value: typed, message: game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.NotCount", { count: typed }) });
+        this.render({ parts: ["body"] });
+        return;
+      }
+      this._refused.delete(op);
+    }
     if (change) await this.#edit(change, settingSelector(control));
   }
 
@@ -2897,6 +2917,30 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const uuid = clockOf(shop, this.#restockClockOf(shop))?.table;
     const table = uuid ? await Promise.resolve(fromUuid(uuid)).catch(() => null) : null;
     table?.sheet?.render(true);
+  }
+
+  /**
+   * The From your sources rows' text and fields for the template (design XxxBG, AOQGD): the count,
+   * the formula and the magic clock's highest rarity, each with the mark of a refusal, and the line
+   * saying what the last restock drew from which books.
+   */
+  #sourcesContext(row, tier, restocked) {
+    const word = key => game.i18n.localize(`MERCHANT_PRESETS.Shop.Settings.Restock.Sources.${key}`);
+    const refusal = key => this._refused.get(key);
+    const books = row.books.join(", ");
+    const drew = !restocked ? "" : !row.count ? word("DrewNone")
+      : game.i18n.localize(`MERCHANT_PRESETS.Shop.Settings.Restock.Sources.${row.count === 1 ? "DrewOne" : "Drew"}`, { count: row.count, books });
+    const rarity = row.rarity && {
+      current: word(`Rarity.${row.rarity.value || row.rarity.tier}`),
+      plain: game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.Sources.RarityPlain", { tier }),
+      options: [{ id: "", name: row.rarity.tier }, { id: "veryRare", name: "veryRare" }, { id: "legendary", name: "legendary" }]
+        .map(({ id, name }) => ({ id, label: word(`Rarity.${name}`), selected: id === row.rarity.value }))
+    };
+    return {
+      ...row, rarity, drew,
+      value: refusal("sourcesQuantity")?.value ?? row.value, refused: refusal("sourcesQuantity")?.message ?? null,
+      countValue: refusal("sourcesCount")?.value ?? row.countValue, countRefused: refusal("sourcesCount")?.message ?? null
+    };
   }
 
   /**

@@ -410,11 +410,28 @@
           "Quantities": "How many a restock stocks",
           "NewLines": "New lines",
           "NewLinesPlain": "for goods with no number of their own",
+          "NotCount": "{count} isn't a whole number. Use 0 or more.",
           "Sources": {
             "Label": "From your sources",
-            "Plain": "for each of the {count} goods drawn",
-            "Drawn": "{count} goods drawn",
-            "Off": "Off: its source is unticked"
+            "CountPlain": "goods at most, each restock",
+            "RarityLabel": "Highest rarity",
+            "RarityPlain": "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50",
+            "Rarity": {
+              "common": "Common",
+              "uncommon": "Uncommon",
+              "rare": "Rare",
+              "veryRare": "Very rare",
+              "legendary": "Legendary"
+            },
+            "Each": "Each",
+            "ByPrice": "by price",
+            "EachPlain": "how many of each; blank: the cheaper the good, the more come in",
+            "OneEach": "one of each",
+            "Drew": "Last restock drew {count} goods from: {books}",
+            "DrewOne": "Last restock drew 1 good from: {books}",
+            "DrewNone": "Last restock drew no goods from your sources",
+            "Configure": "Configure Sources",
+            "Off": "Off: {book} is unticked in Configure Sources"
           },
           "Find": "Find a good…",
           "Restocks": "Restocks",

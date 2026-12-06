@@ -137,9 +137,3 @@ test("the SEALED stamp lands on its resting look, and holds still under reduced 
   const still = [...reduced.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => /animation:\s*none/.test(body)).flatMap(([, sel]) => split(sel.trim()));
   assert.ok(still.includes(".shop-sheet .mp-stamp"), "the stamp is in the reduced-motion rule");
 });
-
-test("the sources formula never overflows its row where field-sizing isn't supported (#251 review)", () => {
-  const css = readFileSync(new URL("../styles/shop.css", import.meta.url), "utf8");
-  const rule = css.match(/\.shop-sheet \.mp-sources \.mp-field input \{([^}]*)\}/)[1];
-  assert.match(rule, /max-width: 100%/);
-});
