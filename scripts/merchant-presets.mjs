@@ -302,8 +302,8 @@ const emptyWarned = new Set();
 
 // Configure Sources changed: the next restock reads the ticked packs afresh, and the bundles follow
 // the boxes, as they follow the setting itself. A world setting is a Setting document, created at
-// its first write and updated after.
-for (const hook of ["createSetting", "updateSetting"]) {
+// its first write and updated after; deleted, it falls back to its default.
+for (const hook of ["createSetting", "updateSetting", "deleteSetting"]) {
   Hooks.on(hook, setting => {
     if (setting.key === SOURCES_SETTING) sourceCache = null;
     if (setting.key === SOURCES_SETTING || setting.key === `${MODULE}.stockFromSources`) {
