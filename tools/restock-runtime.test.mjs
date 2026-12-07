@@ -1225,3 +1225,20 @@ test("when bundle indexing runs twice at once, the later call's answer stands, h
   await tick();
   assert.equal(api.bundleOf(arrows), undefined, "the setting is off: the slow read of the on state is not what stands");
 });
+
+test("deleting a setting Configure Sources or the stock setting rests on is a change too (#251 review)", async () => {
+  const { world, api } = await setUpSources(undefined, { on: false });
+  const arrows = { _stats: { compendiumSource: HB_ARROWS } };
+  world.settings.stockFromSources = true;
+  await world.fire("updateSetting", { key: "merchant-presets.stockFromSources", value: true }, { value: true }, {}, "gm");
+  await tick();
+  assert.equal(api.bundleOf(arrows), 20);
+  world.settings[SOURCES] = { [ARMOURY]: false };
+  await world.fire("deleteSetting", { key: SOURCES }, {}, "gm");
+  await tick();
+  assert.equal(api.bundleOf(arrows), undefined, "the boxes are read afresh");
+  world.settings.stockFromSources = false;
+  await world.fire("deleteSetting", { key: "merchant-presets.stockFromSources" }, {}, "gm");
+  await tick();
+  assert.equal(api.bundleOf({ _stats: { compendiumSource: SRD_ARROWS } }), 20, "the SRD's own are bundles still");
+});
