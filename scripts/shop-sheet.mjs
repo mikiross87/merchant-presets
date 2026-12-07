@@ -659,6 +659,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
    */
   async _preRender(context, options) {
     await super._preRender?.(context, options);
+    this.#scrollToTop = options.mpScrollToTop ?? null;
     this._openPopover = this.element?.querySelector("[popover]:popover-open")?.id ?? null;
     const search = this.element?.querySelector(".buyer-search");
     this._buyerSearch = search?.value ?? "";
@@ -713,9 +714,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     for (const select of this.element?.querySelectorAll(".mp-category-native") ?? []) {
       select.addEventListener("change", () => {
         if (select.classList.contains("mp-section-native")) return this.#jumpToSection(select.value, { fromDropdown: true });
-        if (select.dataset.kind === "sell") this._sellCategory = select.value;
-        else this._activeCategory = select.value;
-        this.render();
+        this.render(this.#pickCategory(select.dataset.kind, select.value));
       });
     }
     // The Settings form scrolls as one page: its nav follows the section being read (#172).
@@ -1317,9 +1316,29 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
   }
 
   static #onSelectCategory(_event, target) {
-    if (target.dataset.kind === "sell") this._sellCategory = target.dataset.category;
-    else this._activeCategory = target.dataset.category;
-    this.render({ parts: ["body"] });
+    this.render({ parts: ["body"], ...this.#pickCategory(target.dataset.kind, target.dataset.category) });
+  }
+
+  /**
+   * Shows a category on Buy or Sell, from its first good (#335): the render options that start
+   * its list at the top, where core would put back the offset it had before.
+   */
+  #pickCategory(kind, category) {
+    if (kind === "sell") this._sellCategory = category;
+    else this._activeCategory = category;
+    return { mpScrollToTop: kind === "sell" ? ".sell-stock" : ".shop-stock" };
+  }
+
+  /** The list this render starts at the top, read from its own options so no other render inherits it. */
+  #scrollToTop = null;
+
+  /** @override */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    if (!this.#scrollToTop) return;
+    const kept = ([selector]) => selector !== this.#scrollToTop;
+    state.scrollPositions = state.scrollPositions?.filter(kept);
+    state.scrollSnapshots = state.scrollSnapshots?.filter(kept);
   }
 
   static async #onAddLine(_event, target) {
