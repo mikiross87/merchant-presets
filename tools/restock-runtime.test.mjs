@@ -946,6 +946,20 @@ test("a shop whose every line is dropped empties, and the GM is warned once a se
   assert.deepEqual(warned, [`MERCHANT_PRESETS.Sources.EmptyShop ${JSON.stringify({ shop: shop.name })}`]);
 });
 
+test("after Configure Sources changes, a shop that empties again is warned again (#251 review)", async () => {
+  const { shop, restock, configure } = await setUpSources("General_Store_Village_", { sources: { [TRINKETS]: false } });
+  const warned = [];
+  globalThis.ui.notifications.warn = message => warned.push(message);
+  await configure({ "dnd5e.equipment24": false });
+  await restock();
+  await configure({ "dnd5e.equipment24": true });
+  await restock();
+  await configure({ "dnd5e.equipment24": false });
+  await restock();
+  assert.equal(warned.length, 2, "once for each time the boxes emptied it");
+  assert.ok(drawnNames(shop).length === 0);
+});
+
 test("the sources' indexes are read once a session, and again after Configure Sources changes (#251)", async () => {
   const { world, restock, configure } = await setUpSources();
   const first = world.calls.getIndex.length;   // the shop's arrival restocked it
