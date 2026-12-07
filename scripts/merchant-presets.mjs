@@ -1312,7 +1312,9 @@ const claimTrades = () => game.user.setFlag(MODULE, "tradeTab", thisTab());
  * stocking from the sources (#251), the ticked packs too, so a book's reprint
  * of them is a bundle of 20 as well; with that off, no other pack's goods change.
  */
+let bundleRun = 0;
 async function loadBundles() {
+  const run = ++bundleRun;
   const quantities = new Map();
   const sources = game.settings.get(MODULE, "stockFromSources")
     ? new Set(tickedSources(game.settings.get("dnd5e", "packSourceConfiguration") ?? {})) : new Set();
@@ -1324,7 +1326,8 @@ async function loadBundles() {
     catch (err) { console.warn(`${MODULE} | could not index ${pack.collection} for bundles; its goods are left as they are`, err); continue; }
     for (const entry of index) if (entry.system?.quantity > 1) quantities.set(entry.uuid, entry.system.quantity);
   }
-  bundleOf = bundleResolver(quantities);
+  // Runs overlap (a setting change while the load at startup is still reading): only the latest call's answer stands.
+  if (run === bundleRun) bundleOf = bundleResolver(quantities);
 }
 
 /** An actor named by a request's uuid, or null: the request is untrusted, so anything else is nobody. */
