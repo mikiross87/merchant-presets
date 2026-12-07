@@ -128,8 +128,8 @@ you make it, and every open window reprices at once:
 - **Hours**: when it opens and closes, or open around the clock.
 - **Restock**: how often, whether it re-rolls or tops up, and *Restock now*.
   With *Shops stock from your sources* on, it also sets how many goods a
-  restock draws from your sources, a number or a share of your books (the
-  shop's size decides while it's blank), how many of each, and on the magic side the highest rarity; it shows
+  restock draws from your sources, a number or a share of your books (blank
+  grows with your books), how many of each, and on the magic side the highest rarity; it shows
   what the last restock drew and from which books, lists those goods at the top
   of the quantity list, and marks any line switched off because its book is
   unticked.
@@ -375,13 +375,22 @@ boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
   heavier armour at the smith, ranged weapons and ammunition at the fletcher,
   potions at the alchemist, poisons at the fence, scrolls, wands and magic
   wondrous items at the arcane store, gems and rings at the jeweler, and so on,
-  with gear, containers and trinkets at the general store. A Village draws 1%
-  of the goods your books have for it at each restock, a Town 2% and a City
-  5% (a fraction of a good is a chance of one: 0.4 is a 40% chance), on the
+  with gear, containers, trinkets, trade goods, gaming sets and kits at the
+  general store, artisan's tools at the tinkering store, art objects and
+  treasure at the jeweler, and materials and other magic oddments at the arcane
+  store. Weapons whose kind ends in "melee" or "ranged" (Grim Hollow's advanced
+  weapons) go to the smith and the fletcher; items with no kind at all go to
+  the general store, or the alchemist if they are consumables, or the arcane
+  store if they are magic. Natural, siege and improvised mundane weapons and
+  resources are left out. A shop draws, at each restock, about 0.3 (Village),
+  0.6 (Town) or 1 (City) times the square root of the number of goods your
+  books have for it, so a big book gives a bigger draw but not in proportion
+  (a fraction of a good is a chance of one: 0.4 is a 40% chance), on the
   everyday shelf and the magic one alike; magic items still come at the same
   odds as the shipped ones (common anywhere, uncommon in towns and cities,
   rare in cities only). A shop's Restock settings can set its own count, a
-  number like 10 or a share like 5%. A shop's magic shelf can be raised to
+  number like 10 or a share like 5%, and show what blank came to at the last
+  restock. A shop's magic shelf can be raised to
   very rare goods, found 1 restock in 20, or legendary ones as well, 1 in 50,
   whatever its size; artifacts are never stocked. Items that duplicate an SRD
   item, cost nothing, or are rarer than the shop sells are left out, and so
