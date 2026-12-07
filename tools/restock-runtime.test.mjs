@@ -1195,3 +1195,14 @@ test("a class pack is not read for goods, and a book's name is its module's titl
   assert.ok(goods.some(g => g.name === "Forge Axe" && g.book === "My Forge"), "a world pack's label");
   assert.deepEqual(sourced(shop).restock.books, ["Homebrew Book", "My Forge"]);
 });
+
+test("a restock that takes nothing from the sources clears that clock's record of the last one (#251 review)", async () => {
+  const { world, shop, restock } = await setUpSources();
+  await restock();
+  assert.ok(sourced(shop).restock.count > 0, "the first restock drew from the sources");
+  shop.flags["merchant-presets"].sourced.magic = { count: 1, pool: 1, books: ["Homebrew Armoury"], goods: [], dropped: [] };
+  world.settings.stockFromSources = false;
+  await restock();
+  assert.equal(sourced(shop).restock, undefined, "the setting off: nothing drawn, so nothing to say was");
+  assert.equal(sourced(shop).magic.count, 1, "the other clock's record is its own");
+});
