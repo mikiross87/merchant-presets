@@ -2936,11 +2936,11 @@ const SOURCED = { count: 4, pool: 44, books: ["Homebrew Armoury", "Homebrew Trin
     { name: "Scale Hauberk", book: "Homebrew Armoury" }, { name: "Waxed Satchel", book: "Homebrew Trinkets" }] };
 
 /** A shop on its preset's table (lines r1 and r2), the world stocking from sources, the last restock's record on it. */
-function openSources(t, { restock = {}, on = true, sourced = { restock: SOURCED } } = {}) {
+function openSources(t, { restock = {}, on = true, sourced = { restock: SOURCED }, name = "Armourer & Blacksmiths (Village)" } = {}) {
   const opened = openRestock(t, { table: PRESET_TABLE, quantities: { r1: "2d6+4", r2: "1d2" }, ...restock });
   opened.shop.flags["merchant-presets"].sourced = sourced;
   const fromUuid = globalThis.fromUuid;
-  globalThis.fromUuid = async uuid => (uuid === PRESET_TABLE ? { documentName: "RollTable", uuid, name: "Smith", results: [
+  globalThis.fromUuid = async uuid => (uuid === PRESET_TABLE ? { documentName: "RollTable", uuid, name, results: [
     { id: "r1", name: "Chain", documentUuid: "Compendium.dnd5e.equipment24.Item.chain" },
     { id: "r2", name: "Bell", documentUuid: "Compendium.dnd5e.equipment24.Item.bell" }
   ] } : fromUuid(uuid));
@@ -3013,6 +3013,13 @@ test("the sources row and dropped marks are absent with the setting off, on a to
   assert.equal(topupRestock.sources, null, "sources apply only to a reroll clock");
   assert.ok(topupRestock.quantities.every(q => !q.dropped));
   assert.equal((await restockOf(openSources(t, { restock: { table: OWN_TABLE.uuid, quantities: {} } }).sheet)).sources, null);
+});
+
+test("the sources rows are absent where a restock never draws: a table with no shop kind, or a kind no item routes to (#251 review)", async t => {
+  for (const name of ["Smith", "Trade Days (Town)", "Dock (Village)", "Stable (Town)", "Temple & Faith Store (City)", "Druidic Store (Town)", "Adventurers' Store (Village)"]) {
+    const { sheet } = openSources(t, { name });
+    assert.equal((await restockOf(sheet)).sources, null, name);
+  }
 });
 
 test("the sources field writes sourcesQuantity, and a formula that wouldn't roll is refused as New lines' is (#251, #229)", async t => {

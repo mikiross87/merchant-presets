@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SHOP_DEFAULTS, shopFrom, validateShop } from "../scripts/schema.mjs";
-import { applyChange, dealFields, descriptionText, dealReading, drawnRows, everyChoice, hoursSamples, onPresetTable, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
+import { applyChange, dealFields, descriptionText, dealReading, drawnRows, everyChoice, hoursSamples, onPresetTable, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, sourcesKind, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
 
 const WORLD = { sellsAt: 1, buysAt: 0.5 };
 const shop = (over = {}) => shopFrom({ version: 1, ...over });
@@ -564,4 +564,19 @@ test("stripping tags leaves no tag a nested one was hiding, and a typed &lt;b&gt
   assert.equal(descriptionText("<p>a<scr<b>ipt>b</p>"), "aipt>b");
   assert.doesNotMatch(descriptionText("<p>a<<b>script>alert(1)</p>"), /<[a-z]/i);
   assert.equal(descriptionText("<p>Food &amp; &lt;b&gt;Ale&lt;/b&gt;</p>"), "Food & <b>Ale</b>");
+});
+
+test("sourcesKind: the shop kind a clock sources, only on a reroll preset table of a kind that has a route (#251 review)", () => {
+  const table = "Compendium.merchant-presets.stock.RollTable.smith";
+  const config = { mode: "reroll", table };
+  const smith = "Armourer & Blacksmiths (Village)";
+  assert.equal(sourcesKind(config, null, "restock", smith), "armourer-blacksmith");
+  assert.equal(sourcesKind(config, null, "magic", "Arcane Store · Magic (Town)"), "arcane-store");
+  assert.equal(sourcesKind({ ...config, mode: "topup" }, null, "restock", smith), null, "a top-up clock");
+  assert.equal(sourcesKind({ ...config, table: "RollTable.mine" }, null, "restock", smith), null, "the GM's own table");
+  assert.equal(sourcesKind(config, null, "restock", "Trade Days (Town)"), null, "no kind");
+  assert.equal(sourcesKind(config, null, "restock", "Smith"), null, "no kind");
+  for (const name of ["Dock", "Stable", "Temple & Faith Store", "Druidic Store", "Adventurers' Store"]) {
+    assert.equal(sourcesKind(config, null, "restock", `${name} (Town)`), null, `${name} has no route`);
+  }
 });

@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { BOOK_IDENTIFIERS, bandFormula, bookName, defaultCount, drawCount, drawable, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
+import { BOOK_IDENTIFIERS, ROUTED_KINDS, bandFormula, bookName, defaultCount, drawCount, drawable, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -526,4 +526,18 @@ test("drawCount's pool is what can be drawn: sampleSources caps by the drawable 
   const lines = sampleSources(candidates, { tier: "Town", clock: "restock", seed: "s", formula: null, count: "100%" });
   assert.equal(lines.length, 4);
   assert.equal(drawable(candidates, { tier: "Town", clock: "restock" }).length, 4);
+});
+
+test("ROUTED_KINDS is every shop routeOf can send an item to, and the five shops with no row are not in it (#251 review)", () => {
+  const types = ["weapon", "tool", "container", "loot", "consumable", "equipment", "feat", "spell"];
+  const subs = ["", "martialM", "simpleM", "advancedMelee", "martialR", "simpleR", "exoticRANGED", "improv", "natural", "siege", "music", "art", "game", "thieves",
+    "gem", "gear", "material", "treasure", "trade", "resource", "mystery", "wand", "rod", "trinket", "ammo", "potion", "poison", "scroll", "food", "light",
+    "medium", "heavy", "shield", "ring", "clothing", "wondrous", "vehicle"];
+  const reached = new Set();
+  for (const type of types) for (const sub of subs) for (const props of [[], ["mgc"]]) {
+    const kind = routeOf({ type, system: { type: { value: sub }, properties: props } });
+    if (kind) reached.add(kind);
+  }
+  assert.deepEqual([...ROUTED_KINDS].sort(), [...reached].sort());
+  for (const kind of ["adventurers-store", "dock", "druidic-store", "stable", "temple-faith"]) assert.ok(!ROUTED_KINDS.has(kind), kind);
 });
