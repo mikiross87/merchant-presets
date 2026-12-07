@@ -1206,3 +1206,22 @@ test("a restock that takes nothing from the sources clears that clock's record o
   assert.equal(sourced(shop).restock, undefined, "the setting off: nothing drawn, so nothing to say was");
   assert.equal(sourced(shop).magic.count, 1, "the other clock's record is its own");
 });
+
+test("when bundle indexing runs twice at once, the later call's answer stands, however slowly the earlier one reads (#251 review)", async () => {
+  const { world, api } = await setUpSources(undefined, { on: false });
+  const arrows = { _stats: { compendiumSource: HB_ARROWS } };
+  const pack = globalThis.game.packs.get(ARMOURY);
+  const read = pack.getIndex.bind(pack);
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  pack.getIndex = async fields => { await held; return read(fields); };
+  world.settings.stockFromSources = true;
+  await world.fire("updateSetting", { key: "merchant-presets.stockFromSources", value: true }, { value: true }, {}, "gm");   // reads while on, and waits on the pack
+  pack.getIndex = read;
+  world.settings.stockFromSources = false;
+  await world.fire("updateSetting", { key: "merchant-presets.stockFromSources", value: false }, { value: false }, {}, "gm");
+  await tick();
+  release();
+  await tick();
+  assert.equal(api.bundleOf(arrows), undefined, "the setting is off: the slow read of the on state is not what stands");
+});
