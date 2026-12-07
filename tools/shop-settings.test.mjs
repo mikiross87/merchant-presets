@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SHOP_DEFAULTS, shopFrom, validateShop } from "../scripts/schema.mjs";
-import { applyChange, dealFields, descriptionText, dealReading, everyChoice, hoursSamples, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
+import { applyChange, dealFields, descriptionText, dealReading, drawnRows, everyChoice, hoursSamples, onPresetTable, openMinutes, parseTime, percentOf, quantityRows, resetToPreset, sourcesKind, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "../scripts/shop-settings.mjs";
 
 const WORLD = { sellsAt: 1, buysAt: 0.5 };
 const shop = (over = {}) => shopFrom({ version: 1, ...over });
@@ -179,6 +179,53 @@ test("New lines takes a formula, and blank sets it back to 1", () => {
   refused(config, { op: "defaultQuantity", formula: "some" });
 });
 
+test("Sourced goods takes a formula on either clock, blank clears it, and a formula that doesn't roll is refused (#251)", () => {
+  let config = applied(preset190, { op: "sourcesQuantity", formula: " 1d4 " });
+  assert.equal(config.restock.sources, "1d4");
+  config = applied(config, { op: "sourcesQuantity", formula: "" });
+  assert.equal(config.restock.sources, null);
+  refused(config, { op: "sourcesQuantity", formula: "some" });
+  config = applied({ ...preset190, magic: { ...preset190.restock, table: "RollTable.m" } }, { op: "sourcesQuantity", formula: "2", clock: "magic" });
+  assert.equal(config.magic.sources, "2");
+  assert.equal(Object.hasOwn(config.restock, "sources"), false);
+});
+
+test("Sourced goods' count is a whole number or a percentage on either clock, blank is the tier's share, anything else is refused (#251)", () => {
+  let config = applied(preset190, { op: "sourcesCount", count: " 6 " });
+  assert.equal(config.restock.sourcesCount, 6);
+  config = applied(config, { op: "sourcesCount", count: 0 });
+  assert.equal(config.restock.sourcesCount, 0, "0 stocks none from the sources");
+  config = applied(config, { op: "sourcesCount", count: " 2.50% " });
+  assert.equal(config.restock.sourcesCount, "2.5%", "a share is stored as the string, normalised");
+  config = applied(config, { op: "sourcesCount", count: "5%" });
+  assert.equal(config.restock.sourcesCount, "5%");
+  for (const count of ["0%", "100%"]) assert.equal(applied(config, { op: "sourcesCount", count }).restock.sourcesCount, count);
+  config = applied(config, { op: "sourcesCount", count: "" });
+  assert.equal(config.restock.sourcesCount, null);
+  config = applied(config, { op: "sourcesCount", count: null });
+  assert.equal(config.restock.sourcesCount, null);
+  for (const count of ["-1", -1, "1.5", 1.5, "lots", "1d4", NaN, "1e2", "101%", "5 %", "-5%"]) refused(config, { op: "sourcesCount", count });
+  const magic = { ...preset190, magic: { ...preset190.restock, table: "RollTable.m" } };
+  config = applied(magic, { op: "sourcesCount", count: "2", clock: "magic" });
+  assert.equal(config.magic.sourcesCount, 2);
+  assert.equal(Object.hasOwn(config.restock, "sourcesCount"), false);
+  assert.equal(applied(magic, { op: "sourcesCount", count: "3%", clock: "magic" }).magic.sourcesCount, "3%");
+});
+
+test("The highest rarity is the magic shelf's, very rare or legendary, blank for the tier's own (#251)", () => {
+  const magic = { ...preset190, magic: { ...preset190.restock, table: "RollTable.m" } };
+  let config = applied(magic, { op: "sourcesRarity", rarity: "veryRare", clock: "magic" });
+  assert.equal(config.magic.sourcesRarity, "veryRare");
+  config = applied(config, { op: "sourcesRarity", rarity: "legendary", clock: "magic" });
+  assert.equal(config.magic.sourcesRarity, "legendary");
+  config = applied(config, { op: "sourcesRarity", rarity: "", clock: "magic" });
+  assert.equal(config.magic.sourcesRarity, null);
+  for (const rarity of ["rare", "artifact", "Legendary", 4]) refused(magic, { op: "sourcesRarity", rarity, clock: "magic" });
+  refused(magic, { op: "sourcesRarity", rarity: "legendary" });
+  refused(magic, { op: "sourcesRarity", rarity: "legendary", clock: "restock" });
+  refused(preset190, { op: "sourcesRarity", rarity: "legendary", clock: "magic" });
+});
+
 test("a new stock table keeps the formulas of the lines it shares with the old one", () => {
   const config = applied(preset190, { op: "table", uuid: "RollTable.mine", resultIds: ["r1", "new"] });
   assert.equal(config.restock.table, "RollTable.mine");
@@ -203,6 +250,80 @@ test("the table matches its preset until the table, a formula or New lines chang
   assert.equal(tableIsPreset({ ...preset190.restock, quantities: { r1: "1", r2: "1d2" } }, preset190.restock), false);
   assert.equal(tableIsPreset({ ...preset190.restock, quantities: { r2: "1d2", r1: "2d6+4" } }, preset190.restock), true, "key order doesn't matter");
   assert.equal(tableIsPreset({ ...preset190.restock, default: "2" }, preset190.restock), false);
+});
+
+test("setting the sourced goods' formula leaves the table a preset table (#251)", () => {
+  const set = applied(preset190, { op: "sourcesQuantity", formula: "1d4" });
+  assert.equal(tableIsPreset(set.restock, preset190.restock), true);
+  assert.equal(tableIsPreset({ ...preset190.restock, sources: null }, preset190.restock), true);
+});
+
+test("the sourced goods rows carry the count, the formula, what a blank count came to, what the last restock drew and from which books, and hide unless they apply (#251)", () => {
+  const restock = { sources: "1d4", sourcesCount: 3 };
+  const sourced = { count: 4, pool: 44, books: ["Homebrew Armoury", "Homebrew Trinkets"], goods: [], dropped: [] };
+  const base = { restock, sourced, settingOn: true, preset: true, tier: "Town" };
+  assert.deepEqual(sourcesRow(base), {
+    value: "1d4", field: true, countValue: "3", expected: 4, count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: null
+  });
+  assert.equal(sourcesRow({ ...base, settingOn: false }), null);
+  assert.equal(sourcesRow({ ...base, preset: false }), null);
+  assert.deepEqual(sourcesRow({ ...base, restock: {}, sourced: undefined }),
+    { value: "", field: true, countValue: "", expected: null, count: 0, books: [], rarity: null }, "before the first restock: nothing to show");
+  assert.deepEqual(sourcesRow({ ...base, restock: { sources: null, sourcesCount: null } }), sourcesRow({ ...base, restock: {} }), "null is the same as absent");
+  assert.equal(sourcesRow({ ...base, restock: { sourcesCount: 0 } }).countValue, "0");
+  assert.equal(sourcesRow({ ...base, restock: { sourcesCount: "5%" } }).countValue, "5%");
+  // 0.3, 0.6 and 1 × √44: 1.99, 3.98 and 6.63.
+  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).expected), [2, 4, 7]);
+  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier, clock: "magic" }).expected), [2, 4, 7], "the same on the magic shelf");
+  assert.equal(sourcesRow({ ...base, sourced: { ...sourced, pool: 0 } }).expected, null, "no goods in the books: nothing to show");
+});
+
+test("the magic clock's rows: no formula field, what a blank count came to, and the highest rarity with the tier's own as default (#251)", () => {
+  const base = { restock: {}, sourced: { count: 1, pool: 25, books: ["Homebrew Wonders"] }, settingOn: true, preset: true, clock: "magic", tier: "Town" };
+  assert.deepEqual(sourcesRow(base), {
+    value: "", field: false, countValue: "", expected: 3, count: 1, books: ["Homebrew Wonders"], rarity: { value: "", tier: "uncommon" }
+  });
+  assert.deepEqual(["Village", "Town", "City"].map(tier => sourcesRow({ ...base, tier }).rarity.tier), ["common", "uncommon", "rare"]);
+  assert.equal(sourcesRow({ ...base, restock: { sourcesRarity: "legendary" } }).rarity.value, "legendary");
+  assert.equal(sourcesRow({ ...base, restock: { sourcesRarity: null } }).rarity.value, "");
+});
+
+test("a clock is on its preset's table while the table is the preset's, whatever formulas changed (#251 review)", () => {
+  const preset = { restock: preset190.restock };
+  assert.equal(onPresetTable(preset190.restock, preset, "restock"), true);
+  assert.equal(onPresetTable({ ...preset190.restock, quantities: { r1: "9" }, default: "2" }, preset, "restock"), true, "an edited formula keeps it");
+  assert.equal(onPresetTable({ ...preset190.restock, table: "RollTable.mine" }, preset, "restock"), false, "a GM's own table");
+  assert.equal(onPresetTable({ table: preset190.restock.table }, preset, "magic"), false, "the preset has no magic clock");
+  assert.equal(onPresetTable({ table: "Compendium.merchant-presets.stock.RollTable.abc" }, null, "restock"), true, "no preset: our stock pack's table");
+  assert.equal(onPresetTable({ table: "RollTable.mine" }, null, "restock"), false);
+  assert.equal(onPresetTable({ table: null }, null, "restock"), false);
+});
+
+test("the quantity rows mark the lines a restock dropped, naming the book that is unticked (#251)", () => {
+  const lines = [{ id: "r1", name: "Chain" }, { id: "bell", name: "Bell" }];
+  const rows = quantityRows(lines, { quantities: {}, default: null }, new Map([["bell", "SRD 5.2"]]));
+  assert.deepEqual(rows.map(r => r.dropped), [undefined, true]);
+  assert.deepEqual(rows.map(r => r.book), [undefined, "SRD 5.2"]);
+  assert.equal(quantityRows(lines, { quantities: {}, default: null })[1].dropped, undefined);
+});
+
+test("the drawn goods list: those of the last restock still on the shelf, with their book and what is left (#251)", () => {
+  const goods = [{ name: "Ironwood Glaive", book: "Homebrew Armoury" }, { name: "Brass Whistle Charm", book: "Homebrew Trinkets" },
+    { name: "Scale Hauberk", book: "Homebrew Armoury" }, { name: "Waxed Satchel", book: "Homebrew Trinkets" }];
+  const shelf = [{ name: "Scale Hauberk", quantity: 1 }, { name: "Ironwood Glaive", quantity: 3 }, { name: "Chain", quantity: 9 },
+    { name: "Waxed Satchel", quantity: 0 }];
+  assert.deepEqual(drawnRows(goods, shelf), [
+    { name: "Ironwood Glaive", book: "Homebrew Armoury", quantity: 3 },
+    { name: "Scale Hauberk", book: "Homebrew Armoury", quantity: 1 }
+  ], "in the record's order; sold out or gone ones are not on the shelf; a table line is not drawn");
+  assert.deepEqual(drawnRows(undefined, shelf), []);
+  assert.deepEqual(drawnRows(goods, []), []);
+});
+
+test("the quantity list's stripes run through the drawn goods and the table's lines (#251)", () => {
+  assert.deepEqual(stripes(2, 3), [false, true, false, true, false]);
+  assert.deepEqual(stripes(0, 2), [false, true]);
+  assert.deepEqual(stripes(1, 0), [false]);
 });
 
 test("the quantity list shows each line's own formula, or New lines as its placeholder", () => {
@@ -443,4 +564,19 @@ test("stripping tags leaves no tag a nested one was hiding, and a typed &lt;b&gt
   assert.equal(descriptionText("<p>a<scr<b>ipt>b</p>"), "aipt>b");
   assert.doesNotMatch(descriptionText("<p>a<<b>script>alert(1)</p>"), /<[a-z]/i);
   assert.equal(descriptionText("<p>Food &amp; &lt;b&gt;Ale&lt;/b&gt;</p>"), "Food & <b>Ale</b>");
+});
+
+test("sourcesKind: the shop kind a clock sources, only on a reroll preset table of a kind that has a route (#251 review)", () => {
+  const table = "Compendium.merchant-presets.stock.RollTable.smith";
+  const config = { mode: "reroll", table };
+  const smith = "Armourer & Blacksmiths (Village)";
+  assert.equal(sourcesKind(config, null, "restock", smith), "armourer-blacksmith");
+  assert.equal(sourcesKind(config, null, "magic", "Arcane Store · Magic (Town)"), "arcane-store");
+  assert.equal(sourcesKind({ ...config, mode: "topup" }, null, "restock", smith), null, "a top-up clock");
+  assert.equal(sourcesKind({ ...config, table: "RollTable.mine" }, null, "restock", smith), null, "the GM's own table");
+  assert.equal(sourcesKind(config, null, "restock", "Trade Days (Town)"), null, "no kind");
+  assert.equal(sourcesKind(config, null, "restock", "Smith"), null, "no kind");
+  for (const name of ["Dock", "Stable", "Temple & Faith Store", "Druidic Store", "Adventurers' Store"]) {
+    assert.equal(sourcesKind(config, null, "restock", `${name} (Town)`), null, `${name} has no route`);
+  }
 });

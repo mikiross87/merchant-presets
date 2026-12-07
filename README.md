@@ -18,7 +18,10 @@ stock that runs out and comes back, a purse that runs dry, and hours it keeps.
 ![A shop window open at the counter, with the bill of sale filled in](docs/media/cover.webp)
 
 Built entirely from **SRD 5.2** (CC-BY-4.0) plus this module's own goods, so it
-works in any `dnd5e` world and redistributes no paid content.
+works in any `dnd5e` world and redistributes no paid content. If you own other
+books, third-party packs or homebrew compendiums, turn on
+[*Shops stock from your sources*](#stock-from-your-sources) and the shops sell
+from those too.
 
 Inspired by the free homebrew *Stores for D&D 2024* by
 [The Inspired Arcana](https://www.patreon.com/TheInspiredArcana). It's worth
@@ -39,8 +42,9 @@ https://github.com/mikiross87/merchant-presets/releases/latest/download/module.j
 | System | `dnd5e` 5.3.0+ |
 | Optional | `simple-nutrition-5e` 1.0+, for meals and food that feed characters |
 
-No book modules are needed, or used. The Player's Handbook and Dungeon Master's
-Guide modules are not consulted even when installed.
+No book modules are needed. Other compendiums are read only when you turn on
+[*Shops stock from your sources*](#stock-from-your-sources), and then only the
+ones ticked in dnd5e's *Configure Sources*.
 
 ## Compendiums
 
@@ -123,6 +127,12 @@ you make it, and every open window reprices at once:
 - **Won't buy**: item types and kinds of goods the shop turns away.
 - **Hours**: when it opens and closes, or open around the clock.
 - **Restock**: how often, whether it re-rolls or tops up, and *Restock now*.
+  With *Shops stock from your sources* on, it also sets how many goods a
+  restock draws from your sources, a number or a share of your books (blank
+  grows with your books), how many of each, and on the magic side the highest rarity; it shows
+  what the last restock drew and from which books, lists those goods at the top
+  of the quantity list, and marks any line switched off because its book is
+  unticked.
 - **Players can visit**, and **Reset to preset** to put the shop back as it
   shipped (its deals stay).
 
@@ -354,6 +364,54 @@ game.modules.get("merchant-presets").api.restock(actor)
 **Closed days and holidays** aren't supported: a shop keeps the same hours every
 day of the year.
 
+### Stock from your sources
+
+On in new worlds; a world whose shops were already trading keeps it off until
+you turn it on. With *Shops stock from your sources* on, the shops follow the
+boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
+
+- **Ticked Item compendiums add to the shelves.** Each restock draws a few
+  items from them for the shops that deal in that kind of item: weapons and
+  heavier armour at the smith, ranged weapons and ammunition at the fletcher,
+  potions at the alchemist, poisons at the fence, scrolls, wands and magic
+  wondrous items at the arcane store, gems and rings at the jeweler, and so on,
+  with gear, containers, trinkets, trade goods, gaming sets and kits at the
+  general store, artisan's tools at the tinkering store, art objects and
+  treasure at the jeweler, and materials and other magic oddments at the arcane
+  store. Weapons whose kind ends in "melee" or "ranged" (Grim Hollow's advanced
+  weapons) go to the smith and the fletcher; items with no kind at all go to
+  the general store, or the alchemist if they are consumables, or the arcane
+  store if they are magic. Natural, siege and improvised mundane weapons and
+  resources are left out. A shop draws, at each restock, about 0.3 (Village),
+  0.6 (Town) or 1 (City) times the square root of the number of goods your
+  books have for it, so a big book gives a bigger draw but not in proportion
+  (a fraction of a good is a chance of one: 0.4 is a 40% chance), on the
+  everyday shelf and the magic one alike; magic items still come at the same
+  odds as the shipped ones (common anywhere, uncommon in towns and cities,
+  rare in cities only). A shop's Restock settings can set its own count, a
+  number like 10 or a share like 5%, and show what blank came to at the last
+  restock. A shop's magic shelf can be raised to
+  very rare goods, found 1 restock in 20, or legendary ones as well, 1 in 50,
+  whatever its size; artifacts are never stocked. Items that duplicate an SRD
+  item, cost nothing, or are rarer than the shop sells are left out, and so
+  are compendiums that hold classes or subclasses.
+- **The shops' own lines follow the boxes too.** A shop sells a ticked book's
+  copy of a good (the PHB's or the DMG's, say) in place of the SRD's, and
+  untick SRD 5.2 and it stops selling the goods no ticked book has. Untick *Merchant Goods* and the meals, lodging, services
+  and spell components leave the shelves.
+- **Untick a source and its goods leave at the next restock.** Goods players
+  bought, and goods you added by hand, stay.
+- **Only shops still on the stock table they came with and set to re-roll**
+  take part, whatever quantities you changed. A shop on a stock table of your
+  own, or one set to top up, is left as it is.
+
+Turning the setting on offers to restock the shops that take part at once, so
+the new goods show up now rather than at each shop's next restock. A shop left with nothing
+to sell, because every line's source is unticked, gets a warning naming it.
+
+Merchant Presets reads these compendiums at runtime, in your world. It ships
+none of their content.
+
 ## What a shop will buy, and with what
 
 **Coin is finite.** Each merchant has a purse scaled to its trade and the
@@ -424,4 +482,6 @@ Building the packs and changing what the shops stock are covered in
 Unofficial fan content, not approved or endorsed by Wizards of the Coast.
 Item statistics, prices and descriptions derive from System Reference Document
 5.2, © Wizards of the Coast LLC, licensed under
-[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
+[CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Items a shop
+draws from your own sources come from the compendiums you have installed and
+enabled; this module ships none of them.

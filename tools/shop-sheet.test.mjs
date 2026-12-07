@@ -2719,6 +2719,39 @@ test("the Deals foot has Call for a haggle beside Add deal, and a read-only prev
   assert.ok(foot.indexOf("callHaggle") < foot.indexOf("addDeal"));
 });
 
+test("the sources rows: the count's placeholder is what blank came to, the Each formula's is by price, and only a row with a field shows one (#251, design XxxBG)", () => {
+  const hbs = readFileSync(new URL("../templates/parts/settings-tab.hbs", import.meta.url), "utf8");
+  const count = hbs.match(/<input[^>]*data-op="sourcesCount"[^>]*>/)[0];
+  assert.match(count, /placeholder="\{\{restock\.sources\.placeholder\}\}"/, "blank is the count the last restock came to");
+  const each = hbs.match(/<input[^>]*data-op="sourcesQuantity"[^>]*>/)[0];
+  assert.match(each, /placeholder="\{\{localize 'MERCHANT_PRESETS\.Shop\.Settings\.Restock\.Sources\.ByPrice'\}\}"/, "blank rolls each good's price band, not 1");
+  const row = hbs.slice(hbs.indexOf('data-pen="Sources row"'), hbs.indexOf('data-pen="Sources packs"'));
+  assert.ok(row.indexOf("{{#if restock.sources.field}}") < row.indexOf('data-pen="Field Sources"'), "the field sits inside the field check");
+});
+
+test("the magic clock's Each row says one of each, with no formula to apply (#251, design AOQGD)", () => {
+  const hbs = readFileSync(new URL("../templates/parts/settings-tab.hbs", import.meta.url), "utf8");
+  const row = hbs.slice(hbs.indexOf('data-pen="Sources row"'), hbs.indexOf('data-pen="Sources packs"'));
+  const [withField, without] = row.slice(row.indexOf("{{#if restock.sources.field}}")).split("{{else}}");
+  assert.match(withField, /Sources\.EachPlain"/);
+  assert.match(without.slice(0, without.indexOf("{{/if}}")), /data-pen="Sources plain">\{\{localize "MERCHANT_PRESETS\.Shop\.Settings\.Restock\.Sources\.OneEach"\}\}/);
+  const en = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8")).MERCHANT_PRESETS.Shop.Settings.Restock;
+  assert.equal(en.Sources.OneEach, "one of each good from your books");
+  assert.equal(en.Sources.EachPlain, "how many of each good from your books; blank: the cheaper, the more");
+  assert.equal(en.Sources.ByPrice, "by price");
+});
+
+test("the frames' words for the sources rows, as the design draws them (#251, design XxxBG, AOQGD)", () => {
+  const { Sources, NotCount } = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8")).MERCHANT_PRESETS.Shop.Settings.Restock;
+  assert.deepEqual(
+    [Sources.Label, Sources.CountPlain, Sources.About, Sources.Auto, Sources.RarityLabel, Sources.RarityPlain, Sources.Each, Sources.Drew, Sources.Configure, Sources.Off,
+      Sources.Rarity.uncommon, Sources.Rarity.veryRare, Sources.Rarity.legendary],
+    ["From your sources", "goods each restock; blank: grows with your books", "about {count}", "auto", "Highest rarity", "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50", "Each",
+      "Last restock drew {count} goods from: {books}", "Configure Sources", "Off: {book} is unticked in Configure Sources",
+      "Uncommon", "Very rare", "Legendary"]);
+  assert.ok(NotCount.includes("{count}"));
+});
+
 /* ------------------------------------------------------------ #226 other customers */
 
 /** A GM's own busy-day table: two kinds of day, each carrying its multipliers. */
@@ -2894,4 +2927,177 @@ test("each side's Players see shows its own clock's goods: the Everyday side lea
   assert.ok(!(await names()).includes("lamp"), "no magic find on the Everyday side");
   await act(sheet, "restockClock", { clock: "magic" });
   assert.deepEqual(await names(), ["lamp"]);
+});
+
+/* ------------------------------------------------------------ #251 the From your sources row */
+
+const SOURCED = { count: 4, pool: 44, books: ["Homebrew Armoury", "Homebrew Trinkets"], dropped: [{ id: "r2", book: "SRD 5.2" }],
+  goods: [{ name: "Ironwood Glaive", book: "Homebrew Armoury" }, { name: "Brass Whistle Charm", book: "Homebrew Trinkets" },
+    { name: "Scale Hauberk", book: "Homebrew Armoury" }, { name: "Waxed Satchel", book: "Homebrew Trinkets" }] };
+
+/** A shop on its preset's table (lines r1 and r2), the world stocking from sources, the last restock's record on it. */
+function openSources(t, { restock = {}, on = true, sourced = { restock: SOURCED }, name = "Armourer & Blacksmiths (Village)" } = {}) {
+  const opened = openRestock(t, { table: PRESET_TABLE, quantities: { r1: "2d6+4", r2: "1d2" }, ...restock });
+  opened.shop.flags["merchant-presets"].sourced = sourced;
+  const fromUuid = globalThis.fromUuid;
+  globalThis.fromUuid = async uuid => (uuid === PRESET_TABLE ? { documentName: "RollTable", uuid, name, results: [
+    { id: "r1", name: "Chain", documentUuid: "Compendium.dnd5e.equipment24.Item.chain" },
+    { id: "r2", name: "Bell", documentUuid: "Compendium.dnd5e.equipment24.Item.bell" }
+  ] } : fromUuid(uuid));
+  globalThis.game.settings.values.stockFromSources = on;
+  t.after(() => { delete globalThis.game.settings.values.stockFromSources; globalThis.fromUuid = fromUuid; });
+  return opened;
+}
+
+test("Restock shows the From your sources rows with the count, the formula and what was drawn from which books, and marks the dropped line (#251, band 24)", async t => {
+  const { sheet } = openSources(t, { restock: { sources: "1d4", sourcesCount: 3 } });
+  const { sources, quantities } = await restockOf(sheet);
+  assert.deepEqual({ ...sources, rarity: undefined }, {
+    value: "1d4", field: true, countValue: "3", expected: 4, placeholder: "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.About", count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: undefined,
+    drew: "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Drew", refused: null, countRefused: null });
+  assert.deepEqual(quantities.map(q => [q.id, !!q.dropped]), [["r1", false], ["r2", true]]);
+  const localize = globalThis.game.i18n.localize;
+  globalThis.game.i18n.localize = (key, data) => (data?.books ? data.books : localize(key, data));
+  t.after(() => { globalThis.game.i18n.localize = localize; });
+  assert.equal((await restockOf(sheet)).sources.drew, "Homebrew Armoury · Homebrew Trinkets", "books apart by dots: a title can hold a comma");
+  assert.equal(quantities[1].book, "SRD 5.2", "the book that is unticked");
+  assert.equal(quantities[1].offReason, "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Off");
+});
+
+test("a restock that drew one good says so in the singular, and one that drew none says that (#251)", async t => {
+  const one = openSources(t, { sourced: { restock: { ...SOURCED, count: 1, books: ["Homebrew Armoury"] } } });
+  assert.match((await restockOf(one.sheet)).sources.drew, /Sources\.DrewOne$/);
+  const none = openSources(t, { sourced: { restock: { count: 0, books: [], goods: [], dropped: [] } } });
+  assert.match((await restockOf(none.sheet)).sources.drew, /Sources\.DrewNone$/);
+  const before = openSources(t, { sourced: {} });
+  assert.equal((await restockOf(before.sheet)).sources.drew, "", "nothing drawn yet to speak of");
+  assert.match((await restockOf(before.sheet)).sources.placeholder, /Sources\.Auto$/, "and nothing yet to say blank comes to");
+});
+
+/** The shop's shelf as a restock leaves it: the goods drawn from the sources among the table's. */
+function shelve(shop, goods, key = "shelfA") {
+  shop.flags["merchant-presets"].shelf = "shelfA";
+  shop.items.splice(0, shop.items.length, ...goods.map(([name, quantity, drawn = key]) =>
+    ({ ...item(name, { quantity, flags: { "merchant-presets": { drawn } } }), name })));
+}
+
+test("the quantity list leads with the goods the last restock drew that are still on the shelf, read-only, striped through the lines (#251, design XxxBG)", async t => {
+  const { sheet, shop } = openSources(t);
+  shelve(shop, [["Scale Hauberk", 1], ["Ironwood Glaive", 3], ["Chain", 9], ["Waxed Satchel", 0], ["Brass Whistle Charm", 6]]);
+  const { drawn, quantities } = await restockOf(sheet);
+  assert.deepEqual(drawn.map(d => [d.name, d.book, d.quantity, d.alt]), [
+    ["Ironwood Glaive", "Homebrew Armoury", 3, false], ["Brass Whistle Charm", "Homebrew Trinkets", 6, true], ["Scale Hauberk", "Homebrew Armoury", 1, false]]);
+  assert.deepEqual(quantities.map(q => q.alt), [true, false], "the stripes carry on through the table's lines");
+  const hbs = readFileSync(new URL("../templates/parts/settings-tab.hbs", import.meta.url), "utf8");
+  const row = hbs.slice(hbs.indexOf("{{#each restock.drawn}}"), hbs.indexOf("{{/each}}", hbs.indexOf("{{#each restock.drawn}}")));
+  assert.ok(!row.includes("<input"), "drawn goods have no field");
+  for (const pen of ['Sourced {{name}}', '{{name}} name', '{{name}} book', '{{name}} drawn', '{{name}} quantity']) assert.ok(row.includes(`data-pen="${pen}"`), pen);
+});
+
+test("a good the other clock drew is not listed, nor any good before the shop has a shelf (#251)", async t => {
+  const { sheet, shop } = openSources(t);
+  shelve(shop, [["Ironwood Glaive", 3, "shelfA/magic"], ["Scale Hauberk", 1]]);
+  assert.deepEqual((await restockOf(sheet)).drawn.map(d => d.name), ["Scale Hauberk"]);
+  shop.flags["merchant-presets"].shelf = undefined;
+  assert.deepEqual((await restockOf(sheet)).drawn, []);
+});
+
+test("the sources row stays when the GM edits a line's formula or New lines: only the table counts (#251 review)", async t => {
+  const { sheet } = openSources(t, { restock: { quantities: { r1: "9", r2: "1d2" }, default: "2" } });
+  assert.equal((await restockOf(sheet)).sources?.count, 4);
+});
+
+test("the sources row and dropped marks are absent with the setting off, on a top-up clock or on the shop's own table (#251)", async t => {
+  const off = openSources(t, { on: false });
+  const offRestock = await restockOf(off.sheet);
+  assert.equal(offRestock.sources, null);
+  assert.ok(offRestock.quantities.every(q => !q.dropped));
+  const topup = openSources(t, { restock: { mode: "topup" } });
+  const topupRestock = await restockOf(topup.sheet);
+  assert.equal(topupRestock.sources, null, "sources apply only to a reroll clock");
+  assert.ok(topupRestock.quantities.every(q => !q.dropped));
+  assert.equal((await restockOf(openSources(t, { restock: { table: OWN_TABLE.uuid, quantities: {} } }).sheet)).sources, null);
+});
+
+test("the sources rows are absent where a restock never draws: a table with no shop kind, or a kind no item routes to (#251 review)", async t => {
+  for (const name of ["Smith", "Trade Days (Town)", "Dock (Village)", "Stable (Town)", "Temple & Faith Store (City)", "Druidic Store (Town)", "Adventurers' Store (Village)"]) {
+    const { sheet } = openSources(t, { name });
+    assert.equal((await restockOf(sheet)).sources, null, name);
+  }
+});
+
+test("the sources field writes sourcesQuantity, and a formula that wouldn't roll is refused as New lines' is (#251, #229)", async t => {
+  const { sheet, shop } = openSources(t);
+  await change(sheet, { op: "sourcesQuantity" }, { value: "1d4" });
+  assert.equal(writtenShop(shop).restock.sources, "1d4");
+  globalThis.Roll = StrictRoll;
+  t.after(() => { globalThis.Roll = FairRoll; });
+  sheet.render = () => {};
+  const before = shop.updates.length;
+  await change(sheet, { op: "sourcesQuantity" }, { value: "2d" });
+  assert.equal(shop.updates.length, before, "nothing is saved");
+  const { sources } = await restockOf(sheet);
+  assert.deepEqual([sources.value, sources.refused], ["2d", REFUSED]);
+  await change(sheet, { op: "sourcesQuantity" }, { value: "" });
+  assert.equal((await restockOf(sheet)).sources.refused, null, "blank clears the mark");
+});
+
+test("the count field writes sourcesCount, blank puts the default back, a number or a percentage is kept, and anything else is refused where it stands (#251)", async t => {
+  const { sheet, shop } = openSources(t);
+  await change(sheet, { op: "sourcesCount" }, { value: "7" });
+  assert.equal(writtenShop(shop).restock.sourcesCount, 7);
+  await change(sheet, { op: "sourcesCount" }, { value: " " });
+  assert.equal(writtenShop(shop).restock.sourcesCount, null);
+  sheet.render = () => {};
+  const before = shop.updates.length;
+  for (const value of ["-1", "1.5", "lots", "1d4", "101%", "5 %"]) {
+    await change(sheet, { op: "sourcesCount" }, { value });
+    assert.equal(shop.updates.length, before, `${value}: nothing is saved`);
+    const { sources } = await restockOf(sheet);
+    assert.deepEqual([sources.countValue, sources.countRefused], [value, "MERCHANT_PRESETS.Shop.Settings.Restock.NotCount"]);
+  }
+  await change(sheet, { op: "sourcesCount" }, { value: "0" });
+  assert.equal(writtenShop(shop).restock.sourcesCount, 0, "0 is a count");
+  assert.equal((await restockOf(sheet)).sources.countRefused, null, "a count that holds clears the mark");
+  await change(sheet, { op: "sourcesCount" }, { value: "2.50%" });
+  assert.equal(writtenShop(shop).restock.sourcesCount, "2.5%", "a share is kept as the string, normalised");
+});
+
+test("the Magic side shows the magic clock's own record, count, rarity and dropped lines (#251)", async t => {
+  const { sheet, shop } = openMagic(t, { ...MAGIC, sources: "1", sourcesCount: 1, sourcesRarity: "veryRare" });
+  shop.flags["merchant-presets"].sourced = { restock: SOURCED, magic: { count: 3, books: ["Homebrew Wonders"], goods: [], dropped: [{ id: "m2", book: "Merchant Goods" }] } };
+  globalThis.game.settings.values.stockFromSources = true;
+  t.after(() => { delete globalThis.game.settings.values.stockFromSources; });
+  sheet.render = () => {};
+  await act(sheet, "restockClock", { clock: "magic" });
+  const restock = await restockOf(sheet);
+  assert.equal(restock.sources.field, false, "no formula field: a magic find is always one copy");
+  assert.equal(restock.sources.value, "1");
+  assert.deepEqual([restock.sources.countValue, restock.sources.placeholder, restock.sources.count, restock.sources.books],
+    ["1", "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Auto", 3, ["Homebrew Wonders"]], "a record with no pool: auto");
+  assert.deepEqual(restock.sources.rarity.options.map(o => [o.id, o.selected]), [["", false], ["veryRare", true], ["legendary", false]]);
+  assert.match(restock.sources.rarity.current, /Rarity\.veryRare$/);
+  assert.deepEqual(restock.quantities.map(q => [q.id, !!q.dropped, q.book]), [["m1", false, undefined], ["m2", true, "Merchant Goods"]]);
+  await change(sheet, { op: "sourcesQuantity" }, { value: "1d2" });
+  assert.equal(writtenShop(shop).magic.sources, "1d2");
+  assert.equal(writtenShop(shop).restock.sources ?? null, null, "the everyday clock untouched");
+});
+
+test("the highest rarity shows the tier's own while unset, and only the magic side has it (#251, design AOQGD)", async t => {
+  const { sheet, shop } = openMagic(t, { ...MAGIC });
+  shop.flags["merchant-presets"].sourced = { restock: SOURCED, magic: SOURCED };
+  globalThis.game.settings.values.stockFromSources = true;
+  t.after(() => { delete globalThis.game.settings.values.stockFromSources; });
+  sheet.render = () => {};
+  await act(sheet, "restockClock", { clock: "magic" });
+  const { rarity } = (await restockOf(sheet)).sources;
+  assert.match(rarity.current, /Rarity\.uncommon$/, "a Town's");
+  assert.deepEqual(rarity.options.map(o => [o.id, o.label.split(".").at(-1), o.selected]),
+    [["", "uncommon", true], ["veryRare", "veryRare", false], ["legendary", "legendary", false]]);
+  await change(sheet, { op: "sourcesRarity" }, { value: "legendary" });
+  assert.equal(writtenShop(shop).magic.sourcesRarity, "legendary");
+  await change(sheet, { op: "sourcesRarity" }, { value: "" });
+  assert.equal(writtenShop(shop).magic.sourcesRarity, null, "blank puts the tier's own back");
+  await act(sheet, "restockClock", { clock: "restock" });
+  assert.equal((await restockOf(sheet)).sources?.rarity ?? null, null);
 });

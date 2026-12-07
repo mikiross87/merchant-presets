@@ -11,6 +11,30 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+### Added
+
+- Shops can stock from your own sources. Turn on *Shops stock from your
+  sources* and each restock adds, from the Item compendiums
+  ticked in dnd5e's Configure Sources, a few of the everyday items and of
+  the magic ones to the shops that deal in them: a homebrew sword at the
+  smith, a potion at the alchemist. The count grows with your books, 0.3
+  (village), 0.6 (town) or 1 (city) times the square root of the goods they
+  have for the shop, and a fraction of an item is a chance of one. Each shop
+  can set its own count in Settings → Restock, a number like 10 or a share
+  like 5%, and blank shows what the last restock came to. Its magic
+  shelf can reach very rare goods (1 restock in 20) or legendary ones
+  (1 in 50) whatever the shop's size; artifacts are never stocked.
+  A shop sells a ticked book's copy of a good (the PHB's or the DMG's)
+  in place of the SRD's, and untick SRD 5.2 and it stops selling the goods
+  no book has; untick Merchant Goods
+  and the meals, lodging and services leave. Settings → Restock shows
+  what the last restock drew and from which books, lists those goods at
+  the top of the quantity list, and names the unticked book on each line
+  that is off. Compendiums holding classes or subclasses are not read.
+  Shops on a stock table of your own, or set to top up, are left as
+  they are. On in new worlds; a world whose shops are already trading
+  keeps it off until you turn it on (#251).
+
 ### Changed
 
 - A haggle card is now a dnd5e chat card of its own, drawn on each

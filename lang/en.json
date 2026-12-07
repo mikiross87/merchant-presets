@@ -410,6 +410,31 @@
           "Quantities": "How many a restock stocks",
           "NewLines": "New lines",
           "NewLinesPlain": "for goods with no number of their own",
+          "NotCount": "{count} isn't a number like 10 or a share like 5%.",
+          "Sources": {
+            "Label": "From your sources",
+            "CountPlain": "goods each restock; blank: grows with your books",
+            "About": "about {count}",
+            "Auto": "auto",
+            "RarityLabel": "Highest rarity",
+            "RarityPlain": "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50",
+            "Rarity": {
+              "common": "Common",
+              "uncommon": "Uncommon",
+              "rare": "Rare",
+              "veryRare": "Very rare",
+              "legendary": "Legendary"
+            },
+            "Each": "Each",
+            "ByPrice": "by price",
+            "EachPlain": "how many of each good from your books; blank: the cheaper, the more",
+            "OneEach": "one of each good from your books",
+            "Drew": "Last restock drew {count} goods from: {books}",
+            "DrewOne": "Last restock drew 1 good from: {books}",
+            "DrewNone": "Last restock drew no goods from your sources",
+            "Configure": "Configure Sources",
+            "Off": "Off: {book} is unticked in Configure Sources"
+          },
           "Find": "Find a good…",
           "Restocks": "Restocks",
           "WhenOpens": "when the shop opens",
@@ -545,6 +570,14 @@
         "invalid-call": "That haggle can't be called: pick a character without a deal here, a side this shop trades on, and a DC from 1 to 40.",
         "no-permission": "Your role doesn't have permission to query users, which haggling needs. Ask the GM to grant it in Configure Permissions."
       }
+    },
+    "Sources": {
+      "Setting": {
+        "Name": "Shops stock from your sources",
+        "Hint": "Shops also sell items from the Item compendiums ticked in dnd5e's Configure Sources: each restock adds a count that grows with your books to the shops that deal in them, 0.3, 0.6 or 1 (village, town, city) times the square root of the everyday items, and of the magic ones, your books have for the shop, or the count a shop's Restock settings give it. A shop sells a ticked book's copy of a good (the PHB's or the DMG's) in place of the SRD's; untick SRD 5.2 and it stops selling the goods no book has. Untick Merchant Goods and the meals, lodging and services leave the shelves. A shop on a stock table of your own, or one set to top up, is left as it is, and goods players bought or you added by hand stay. On in new worlds; a world whose shops are already trading keeps it off until you turn it on."
+      },
+      "RestockNow": "Restock the shops that stock from your sources now, so their new goods show up at once? A restock redraws only what the stock table put on the shelf. If you don't, each shop picks them up at its next restock.",
+      "EmptyShop": "{shop} has nothing left to stock: every line comes from a source that's unticked. Tick one in Configure Sources to fill it again."
     }
   }
 }

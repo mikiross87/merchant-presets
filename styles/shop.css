@@ -1392,6 +1392,24 @@
 
 .shop-sheet .mp-schedule { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: stretch; }
 .shop-sheet .mp-schedule-row { display: flex; align-items: center; gap: 10px; align-self: stretch; }
+/* From your sources (#251, design band 24): its rows under New lines, then what the last restock drew and a button to Configure Sources. */
+.shop-sheet .mp-sources { display: flex; flex-direction: column; gap: 4px; align-self: stretch; }
+.shop-sheet .mp-sources-packs { display: flex; align-items: center; gap: 6px; padding-left: 90px; }
+.shop-sheet .mp-sources-packs > span { flex: 1 1 0; min-width: 0; font: 400 12px/14px "Roboto Condensed", system-ui, sans-serif; color: var(--mp-muted); }
+.shop-sheet .mp-sources-configure {
+  all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 5px; padding: 3px 8px;
+  border-radius: 4px; outline: 1px solid var(--mp-line); cursor: pointer; color: var(--mp-text);
+  font: 500 12px/14px Roboto, system-ui, sans-serif; white-space: nowrap;
+}
+.shop-sheet .mp-sources-configure .mp-icon { width: 13px; height: 13px; color: var(--mp-muted); }
+.shop-sheet .mp-sources-configure:focus-visible { outline-color: var(--mp-accent); }
+/* The goods the last restock drew, read-only: the book they came from, and how many are left. */
+.shop-sheet .mp-quantity-row > .mp-book { flex: none; font: 400 12px/14px "Roboto Condensed", system-ui, sans-serif; white-space: nowrap; color: var(--mp-muted); }
+.shop-sheet .mp-quantity-row > .mp-drawn { flex: none; display: flex; align-items: center; box-sizing: border-box; width: 84px; padding: 3px 8px; }
+.shop-sheet .mp-drawn > span { flex: 1 1 0; font: 700 13px/15px "Roboto Condensed", system-ui, sans-serif; color: var(--mp-muted); }
+/* A line whose source is unticked (design band 24): its name dims and its reason takes the field's place. */
+.shop-sheet .mp-quantity-row.is-dropped > span { color: var(--mp-muted); }
+.shop-sheet .mp-quantity-row > .mp-plain { flex: none; }
 .shop-sheet .mp-select {
   position: relative;
   flex: none;
