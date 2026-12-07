@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { BOOK_IDENTIFIERS, bandFormula, bookName, defaultCount, drawCount, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
+import { BOOK_IDENTIFIERS, bandFormula, bookName, defaultCount, drawCount, drawable, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -506,4 +506,24 @@ test("a pack holding classes or subclasses is not read for extras (Grim Hollow's
   assert.equal(holdsClasses([{ type: "weapon" }, { type: "consumable" }, { type: "loot" }]), false);
   assert.equal(holdsClasses([]), false);
   assert.equal(holdsClasses([{ name: "no type" }]), false);
+});
+
+test("drawable keeps what sampleSources could draw on the clock: a rarity the tier knows, a price that reads (#251 review)", () => {
+  const gp = { value: 5, denomination: "gp" };
+  const rows = [
+    { uuid: "a", rarity: "common", price: gp }, { uuid: "b", rarity: "", price: gp }, { uuid: "c", rarity: "artifact", price: gp },
+    { uuid: "d", rarity: "common", price: { value: 5, denomination: "zz" } }, { uuid: "e", rarity: "veryRare", price: undefined }
+  ];
+  const ids = (clock, rarity) => drawable(rows, { tier: "Town", clock, rarity }).map(c => c.uuid);
+  assert.deepEqual(ids("magic"), ["a"], "no rarity, an artifact or one above the tier has odds of none");
+  assert.deepEqual(ids("magic", "veryRare"), ["a", "e"], "raised, very rare has odds");
+  assert.deepEqual(ids("restock"), ["a", "b", "c"], "an unreadable price is never drawn");
+});
+
+test("drawCount's pool is what can be drawn: sampleSources caps by the drawable goods alone (#251 review)", () => {
+  const gp = { value: 5, denomination: "gp" };
+  const candidates = [...Array.from({ length: 4 }, (_, i) => ({ uuid: `ok${i}`, price: gp })), ...Array.from({ length: 96 }, (_, i) => ({ uuid: `bad${i}`, price: null }))];
+  const lines = sampleSources(candidates, { tier: "Town", clock: "restock", seed: "s", formula: null, count: "100%" });
+  assert.equal(lines.length, 4);
+  assert.equal(drawable(candidates, { tier: "Town", clock: "restock" }).length, 4);
 });
