@@ -21,8 +21,8 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
-import { bookName, drawable, excluded, holdsClasses, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
-import { onPresetTable } from "./shop-settings.mjs";
+import { bookName, drawable, excluded, holdsClasses, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks } from "./sources.mjs";
+import { sourcesKind } from "./shop-settings.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import {
   adoptDrawn, clockOf, dropsNewMark, dueRestock, initialSchedule, intervalOf, isOpen, isItemLine, lineMemory, openSecondsPerDay, openSpansByDay, planRestock,
@@ -364,19 +364,16 @@ async function readSources() {
 /**
  * Whether `actor`'s `clock` takes part in stocking from the sources, the setting aside: a reroll
  * clock (a top-up one never takes goods away, so sourced ones would pile up) on a shop's table
- * that is still its preset's, whatever formulas the GM edited (`onPresetTable`; a GM's own table
+ * that is still its preset's, whatever formulas the GM edited (`sourcesKind`; a GM's own table
  * is theirs to curate). The preset is the merchant the shop was made from (shop-sheet.mjs
- * `#preset`). Returns the shop kind its table names, or null.
+ * `#preset`). Returns the shop kind its table names, when the sources table has a route for it, or null.
  */
 async function sourcingKind(actor, shop, clock, config, table) {
-  if (config.mode !== "reroll") return null;
-  const kind = shopKindOfTable(table.name ?? "");
-  if (!kind) return null;
   const uuid = shop.source ?? actor._stats?.compendiumSource;
   const merchant = uuid ? await Promise.resolve(fromUuid(uuid)).catch(() => null) : null;
   const raw = merchant?.flags?.[MODULE]?.shop;
   const preset = raw && validateShop(raw).ok ? shopFrom(raw) : null;
-  return onPresetTable(config, preset, clock) ? kind : null;
+  return sourcesKind(config, preset, clock, table.name);
 }
 
 /** What a restock of `actor`'s `clock` takes from the sources, or null when it takes nothing (the setting off, or see `sourcingKind`). */

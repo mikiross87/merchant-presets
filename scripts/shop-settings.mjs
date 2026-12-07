@@ -11,7 +11,7 @@ import { clockOf, isOpen, nextCloseAt } from "./schedule.mjs";
 import { effectiveRates } from "./pricing.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import { TIERS } from "./shop.mjs";
-import { defaultCount, parseCount, tierRarity } from "./sources.mjs";
+import { ROUTED_KINDS, defaultCount, parseCount, shopKindOfTable, tierRarity } from "./sources.mjs";
 
 /** The item types a shop can refuse to buy: the physical ones, which are all a player can sell. */
 export const WONT_BUY_TYPES = ["weapon", "equipment", "consumable", "tool", "loot", "container"];
@@ -379,6 +379,24 @@ export function tableIsPreset(restock, presetRestock) {
 export function onPresetTable(config, preset, clock) {
   if (!preset) return !!config.table?.startsWith("Compendium.merchant-presets.stock.");
   return !!config.table && config.table === clockOf(preset, clock)?.table;
+}
+
+/**
+ * The shop kind a restock of this clock stocks from the sources (#251), or null when it draws
+ * nothing: the clock rerolls, its table is still the preset's (`onPresetTable`), and that table names
+ * a shop kind with a route in the sources table (`ROUTED_KINDS`). The restock and the Settings
+ * rows both ask this, so the rows show only where something is drawn.
+ *
+ * @param {{mode: string, table: string|null}} config  the clock's config
+ * @param {object|null} preset  as for `onPresetTable`
+ * @param {"restock"|"magic"} clock
+ * @param {string} tableName  the clock's stock table's name
+ * @returns {string|null}
+ */
+export function sourcesKind(config, preset, clock, tableName) {
+  if (config.mode !== "reroll") return null;
+  const kind = shopKindOfTable(tableName ?? "");
+  return kind && ROUTED_KINDS.has(kind) && onPresetTable(config, preset, clock) ? kind : null;
 }
 
 /**

@@ -16,7 +16,7 @@
 import { effectiveRates, itemPriceCp, payExact, totalCp } from "./pricing.mjs";
 import { mealsFeed, NUTRITION_MODULE } from "./nutrition.mjs";
 import { SHOP_DEFAULTS, STOCK_DEFAULTS, shopFrom, validateShop } from "./schema.mjs";
-import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, drawnRows, everyChoice, hoursSamples, onPresetTable, openMinutes, percentOf, quantityRows, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
+import { CLOCK_EDITS, EVERY_CHOICES, WONT_BUY_KINDS, WONT_BUY_TYPES, applyChange, dealFields, dealReading, descriptionText, drawnRows, everyChoice, hoursSamples, openMinutes, percentOf, quantityRows, sourcesKind, sourcesRow, stripes, tableIsPreset, timeText, wholeCoins } from "./shop-settings.mjs";
 import { TIERS, tierOf } from "./shop.mjs";
 import { worldTerms } from "./trade-desk.mjs";
 import { activeDeal } from "./deals.mjs";
@@ -1968,10 +1968,10 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const table = config.table ? await Promise.resolve(fromUuid(config.table)).catch(() => null) : null;
     // The lines a restock rolls a quantity for, in table order (#190, design HKGIx).
     const lines = table ? [...(table.results ?? [])].filter(isItemLine).map(r => ({ id: r.id ?? r._id, name: r.name || r.text || r.description || "" })) : [];
-    // From your sources (#251, band 24): only on a reroll clock still on its preset's table, as the restock treats it.
+    // From your sources (#251, band 24): only where a restock would draw, as it decides (`sourcesKind`).
     const sourced = actor.flags?.[MODULE]?.sourced?.[clock];
     const sourcesLine = sourcesRow({ restock: config, sourced, settingOn: game.settings.get(MODULE, "stockFromSources"), clock, tier: shop.tier,
-      preset: config.mode === "reroll" && onPresetTable(config, preset, clock) });
+      preset: !!sourcesKind(config, preset, clock, table?.name) });
     // What that restock drew and still sits on the shelf, listed above the table's lines (design XxxBG), and the book each dropped line is unticked in.
     const shelf = actor.flags?.[MODULE]?.shelf;
     const stamp = clock === "magic" ? magicKey(shelf) : shelf;

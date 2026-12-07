@@ -150,6 +150,15 @@ function routeStuff(entry, sub) {
 }
 
 /**
+ * The shops `routeOf` can send an item to. The rest (Dock, Stable, Temple & Faith, Druidic,
+ * Adventurers' Store) have no row in #251's table, so a restock of theirs draws nothing from the sources.
+ */
+export const ROUTED_KINDS = new Set([
+  "alchemist-apothecary", "arcane-store", "armourer-blacksmith", "criminal-illicit", "fletcher-woodworker", "general-store",
+  "inn-tavern", "jeweler", "leatherworker", "musical-store", "tailor-textile", "tinkering-store"
+]);
+
+/**
  * Why an item stays off the shelves, or null: `"srd"` (a copy of an SRD item, matched by
  * `system.identifier`), `"unpriced"` (price 0 or missing), `"rarity"` (above what the tier sells, or
  * what the GM raised the shop to: `rarity` is `veryRare` or `legendary`, else the tier's own).
