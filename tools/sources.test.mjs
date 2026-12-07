@@ -344,8 +344,9 @@ test("the DMG's own identifier finds the copy of an item the SRD names different
   assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), haversack, ctx), { status: "reprint", uuid: line("x.book", "h") });
   const both = boxes(["x.book", "y.book"], book("x.book", [{ id: "h", identifier: "hewards-handy-haversack" }]), book("y.book", [{ id: "s", identifier: "handy-haversack" }]));
   assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), haversack, both), { status: "reprint", uuid: line("y.book", "s") }, "the SRD's identifier outranks the table");
-  assert.equal(Object.keys(BOOK_IDENTIFIERS).length, 17);
+  assert.equal(Object.keys(BOOK_IDENTIFIERS).length, 18);
   assert.equal(BOOK_IDENTIFIERS["regeneration-ioun-stone"], "regneration-ioun-stone");
+  assert.equal(BOOK_IDENTIFIERS["efficient-quiver"], "quiver-of-ehlonna");
   assert.ok(Object.isFrozen(BOOK_IDENTIFIERS));
 });
 
