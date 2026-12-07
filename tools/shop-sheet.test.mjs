@@ -29,6 +29,15 @@ class ActorSheetV2 {
   async _onRender() { if (!this.isEditable) this._toggleDisabled(true); }
   render() { this.renders++; }
   async _prepareContext() { return {}; }
+  // HandlebarsApplicationMixin#_preSyncPartState (handlebars-application.mjs): each `scrollable`
+  // selector's offset in the outgoing part, which `_syncPartState` puts back on the new one.
+  _preSyncPartState(partId, _newElement, priorElement, state) {
+    state.scrollPositions = [];
+    for (const selector of this.constructor.PARTS[partId].scrollable ?? []) {
+      const el = priorElement.querySelector(selector);
+      if (el) state.scrollPositions.push([selector, el.scrollTop, el.scrollLeft]);
+    }
+  }
 }
 
 const CURRENCIES = {
@@ -1967,6 +1976,23 @@ test("the Sell tab groups the pack by kind of good, and its category narrows onl
   assert.deepEqual(sell.sections.map(s => s.group), ["gear"]);
   assert.equal(sell.categories.find(c => c.active).id, "gear");
   assert.equal(buy.categories.find(c => c.active).id, "all", "the Buy tab keeps its own category");
+});
+
+test("picking a category starts its list at the top; other re-renders keep the scroll (#335)", () => {
+  const { sheet } = openShop();
+  const prior = { querySelector: selector => ({ scrollTop: 120, scrollLeft: 0, selector }) };
+  const saved = () => {
+    const state = {};
+    sheet._preSyncPartState("body", {}, prior, state);
+    return state.scrollPositions.map(([selector]) => selector);
+  };
+  act(sheet, "selectCategory", { category: "weapons" });
+  assert.ok(!saved().includes(".shop-stock"), "the Buy list drops All goods' offset");
+  assert.ok(saved().includes(".shop-stock"), "the next re-render (a purchase) keeps the Buy list where it is");
+  act(sheet, "selectCategory", { kind: "sell", category: "gear" });
+  const afterSell = saved();
+  assert.ok(!afterSell.includes(".sell-stock"), "the Sell list drops its offset too");
+  assert.ok(afterSell.includes(".shop-stock") && afterSell.includes(".settings-body"), "only the list whose category changed");
 });
 
 test("the Buyer Picker lists no merchants, and each group alphabetically (design n9I5aQ)", async t => {
