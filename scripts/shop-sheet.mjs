@@ -2931,6 +2931,8 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const books = row.books.join(", ");
     const drew = !restocked ? "" : !row.count ? word("DrewNone")
       : game.i18n.localize(`MERCHANT_PRESETS.Shop.Settings.Restock.Sources.${row.count === 1 ? "DrewOne" : "Drew"}`, { count: row.count, books });
+    // Blank is the count that grows with the books; the field says what it came to last time.
+    const placeholder = row.expected === null ? word("Auto") : game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.Sources.About", { count: row.expected });
     const rarity = row.rarity && {
       current: word(`Rarity.${row.rarity.value || row.rarity.tier}`),
       plain: game.i18n.localize("MERCHANT_PRESETS.Shop.Settings.Restock.Sources.RarityPlain", { tier }),
@@ -2938,7 +2940,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
         .map(({ id, name }) => ({ id, label: word(`Rarity.${name}`), selected: id === row.rarity.value }))
     };
     return {
-      ...row, rarity, drew,
+      ...row, rarity, drew, placeholder,
       value: refusal("sourcesQuantity")?.value ?? row.value, refused: refusal("sourcesQuantity")?.message ?? null,
       countValue: refusal("sourcesCount")?.value ?? row.countValue, countRefused: refusal("sourcesCount")?.message ?? null
     };

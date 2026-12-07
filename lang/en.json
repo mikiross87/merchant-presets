@@ -413,7 +413,9 @@
           "NotCount": "{count} isn't a number like 10 or a share like 5%.",
           "Sources": {
             "Label": "From your sources",
-            "CountPlain": "of the goods in your books, each restock",
+            "CountPlain": "goods each restock; blank: grows with your books",
+            "About": "about {count}",
+            "Auto": "auto",
             "RarityLabel": "Highest rarity",
             "RarityPlain": "{tier} default; above it, very rare 1 restock in 20, legendary 1 in 50",
             "Rarity": {

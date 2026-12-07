@@ -422,9 +422,9 @@ async function drawOf(doc, uuid, formula) {
  *
  * With `sources` (`sourcesFor`, #251), a line whose pack Configure Sources leaves unticked draws a
  * ticked book's reprint, or is dropped; then the sample drawn from the sources joins the draw. What
- * it took is noted on `sources.sourced` (`{count, books, goods, dropped}`) for Settings to show: the
+ * it took is noted on `sources.sourced` (`{count, pool, books, goods, dropped}`) for Settings to show: the
  * sourced goods that reach the shelf (in stock, and not named like a good drawn before it, which
- * wins the shelf, schedule.mjs `dedupedByName`) as `goods` (`{name, book}`), their count and books'
+ * wins the shelf, schedule.mjs `dedupedByName`) as `goods` (`{name, book}`), their count, the size of the pool they came from and the books'
  * names, and the lines dropped (`{id, book}`, the book being the unticked one). A sourced good whose document has
  * gone is simply left out: it never holds a restock up.
  */
@@ -468,7 +468,7 @@ async function drawsFor(table, restock, sources = null) {
     names.add(draw.name);
     draws.push(draw);
   }
-  sources.sourced = { count: goods.length, books: [...new Set(goods.map(g => g.book))].sort(), goods, dropped };
+  sources.sourced = { count: goods.length, pool: candidates.length, books: [...new Set(goods.map(g => g.book))].sort(), goods, dropped };
   return draws;
 }
 

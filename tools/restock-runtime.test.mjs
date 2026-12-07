@@ -796,9 +796,9 @@ test("a preset shop's restock draws its sourced goods whole and stamped; unticki
   assert.equal(byName(shop, "Brass Whistle").length, 0, "a trinket goes to the General Store");
   const record = sourced(shop).restock;
   assert.deepEqual({ ...record, goods: [...record.goods].sort((a, b) => a.name.localeCompare(b.name)) },
-    { count: 2, books: ["Homebrew Armoury"], dropped: [],
+    { count: 2, pool: 2, books: ["Homebrew Armoury"], dropped: [],
       goods: [{ name: "Kite Shield", book: "Homebrew Armoury" }, { name: "Moonsteel Longsword", book: "Homebrew Armoury" }] },
-    "the goods drawn, each with its book's name");
+    "the goods drawn, each with its book's name, and how many the books had for this shop");
 
   await shop.createEmbeddedDocuments("Item", [{ _id: "handAdded000002", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 }, flags: {} }]);
   const tess = world.character("tess", { items: [{ _id: "boughtSword0001", name: "Moonsteel Longsword", type: "weapon", system: { quantity: 1 },
@@ -811,7 +811,7 @@ test("a preset shop's restock draws its sourced goods whole and stamped; unticki
   assert.equal(byName(shop, "Kite Shield").length, 0);
   assert.equal(tess.items.length, 1, "the bought copy stays");
   assert.deepEqual(drawnNames(shop), srdLines, "the curated lines are untouched");
-  assert.deepEqual(sourced(shop).restock, { count: 0, books: [], goods: [], dropped: [] });
+  assert.deepEqual(sourced(shop).restock, { count: 0, pool: 0, books: [], goods: [], dropped: [] });
 });
 
 test("a GM's own table gets no sourced goods (#251)", async () => {
@@ -1110,7 +1110,7 @@ const relics = (rarity, n) => Array.from({ length: n }, (_, i) => ({ _id: `hb${r
   name: `${rarity} blade ${i}`, type: "weapon",
   system: { type: { value: "martialM" }, price: { value: 900, denomination: "gp" }, rarity, properties: ["mgc"], identifier: `${rarity}-blade-${i}`, quantity: 1 } }));
 
-test("a shop's own count replaces the tier's share of the books: a number is fixed, a percentage is of the pool, blank is the tier's (#251)", async () => {
+test("a shop's own count replaces the default: a number is fixed, a percentage is of the pool, blank is 0.3 times the square root of it for a Village (#251)", async () => {
   const draw = async count => {
     const { shop, restock } = await setUpSources("Armourer_Blacksmiths_Village_", { before(world, shop) {
       world.addPack("hb.many", { label: "Many", docs: Array.from({ length: 500 }, (_, i) => ({ _id: `hbMany${String(i).padStart(10, "0")}`, name: `Plain sword ${i}`, type: "weapon",
@@ -1120,16 +1120,18 @@ test("a shop's own count replaces the tier's share of the books: a number is fix
       else config.sourcesCount = count;
     } });
     await restock();
-    return sourced(shop).restock.count;
+    return sourced(shop).restock;
   };
-  const village = await draw(undefined);
-  assert.ok(village >= 5 && village <= 6, `${village}: 1% of a pool of about 500`);
-  assert.equal(await draw(null), village, "null is the tier's share too, from the same seed");
-  assert.equal(await draw(7), 7);
-  assert.equal(await draw(0), 0);
-  const tenth = await draw("10%");
+  const record = await draw(undefined);
+  const village = record.count;
+  assert.ok(record.pool >= 500 && record.pool <= 502, `${record.pool}: the pool the record keeps, 500 and the odd extra good`);
+  assert.ok(village >= 6 && village <= 7, `${village}: 0.3 of √500`);
+  assert.equal((await draw(null)).count, village, "null is the default too, from the same seed");
+  assert.equal((await draw(7)).count, 7);
+  assert.equal((await draw(0)).count, 0);
+  const tenth = (await draw("10%")).count;
   assert.ok(tenth >= 50 && tenth <= 51, `${tenth}: 10% of a pool of about 500`);
-  assert.equal(await draw("0%"), 0);
+  assert.equal((await draw("0%")).count, 0);
 });
 
 test("a magic shelf raised to very rare or legendary draws them, each 1 restock in 20 or 50; unraised it never does (#251)", async () => {
