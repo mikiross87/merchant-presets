@@ -305,7 +305,8 @@ const emptyWarned = new Set();
 // its first write and updated after; deleted, it falls back to its default.
 for (const hook of ["createSetting", "updateSetting", "deleteSetting"]) {
   Hooks.on(hook, setting => {
-    if (setting.key === SOURCES_SETTING) sourceCache = null;
+    // The boxes changed: read the packs afresh, and warn again of a shop they empty.
+    if (setting.key === SOURCES_SETTING) { sourceCache = null; emptyWarned.clear(); }
     if (setting.key === SOURCES_SETTING || setting.key === `${MODULE}.stockFromSources`) {
       loadBundles().catch(err => console.error(`${MODULE} | could not index the Item packs' bundles`, err));
     }
@@ -319,8 +320,9 @@ for (const hook of ["createSetting", "updateSetting", "deleteSetting"]) {
  * @returns {Promise<{config: object, packs: Map<string, {book: string, entries: object[]}>, srdIdentifiers: Set<string>, srdLines: Map<string, {type: string, identifier: string}>}>}
  */
 function sourceIndex() {
-  sourceCache ??= readSources().catch(err => { sourceCache = null; throw err; });
-  return sourceCache;
+  // A failed read clears only itself: Configure Sources may have started a newer one meanwhile.
+  const read = sourceCache ??= readSources().catch(err => { if (sourceCache === read) sourceCache = null; throw err; });
+  return read;
 }
 
 /** The collections of the Item packs Configure Sources leaves ticked, never ours or the system's. */
@@ -643,7 +645,7 @@ async function restockNow(actor, { at = game.time.worldTime, clock = "restock" }
   const drawnBy = drawnKey(shelf, clock);
 
   const items = actor.items.map(i => i.toObject());
-  const sources = await sourcesFor(actor, shop, clock, config, table, `${shelf}/${at}`);
+  const sources = await sourcesFor(actor, shop, clock, config, table, `${shelf}/${clock}/${at}`);
   const draws = await drawsFor(table, config, sources);
   if (!draws) return null;
   if (sources && !draws.length && sources.sourced.dropped.length && !emptyWarned.has(actor.uuid)) {
