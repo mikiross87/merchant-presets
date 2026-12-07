@@ -713,8 +713,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     for (const select of this.element?.querySelectorAll(".mp-category-native") ?? []) {
       select.addEventListener("change", () => {
         if (select.classList.contains("mp-section-native")) return this.#jumpToSection(select.value, { fromDropdown: true });
-        if (select.dataset.kind === "sell") this._sellCategory = select.value;
-        else this._activeCategory = select.value;
+        this.#pickCategory(select.dataset.kind, select.value);
         this.render();
       });
     }
@@ -1317,9 +1316,28 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
   }
 
   static #onSelectCategory(_event, target) {
-    if (target.dataset.kind === "sell") this._sellCategory = target.dataset.category;
-    else this._activeCategory = target.dataset.category;
+    this.#pickCategory(target.dataset.kind, target.dataset.category);
     this.render({ parts: ["body"] });
+  }
+
+  /** Shows a category on Buy or Sell, from its first good (#335). */
+  #pickCategory(kind, category) {
+    if (kind === "sell") this._sellCategory = category;
+    else this._activeCategory = category;
+    this.#scrollToTop = kind === "sell" ? ".sell-stock" : ".shop-stock";
+  }
+
+  /** The list a category pick starts at the top: core would put back the offset it had before (#335). */
+  #scrollToTop = null;
+
+  /** @override */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    if (!this.#scrollToTop) return;
+    const kept = ([selector]) => selector !== this.#scrollToTop;
+    state.scrollPositions = state.scrollPositions?.filter(kept);
+    state.scrollSnapshots = state.scrollSnapshots?.filter(kept);
+    this.#scrollToTop = null;
   }
 
   static async #onAddLine(_event, target) {

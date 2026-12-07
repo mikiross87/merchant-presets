@@ -51,6 +51,8 @@ than for the code. Reference the issue or PR it closes.
   sheet with Simple Nutrition 5e active no longer logs two deprecation
   warnings from Merchant Presets, and keeps working once dnd5e 6.3
   drops the old call (#305).
+- Picking a category in a shop's Buy or Sell tab now shows it from its
+  first good, instead of scrolled down as far as the list was before (#335).
 
 ## [2.5.1] - 2026-12-02
 
