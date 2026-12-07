@@ -11,6 +11,8 @@ than for the code. Reference the issue or PR it closes.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-07
+
 ### Added
 
 - Shops can stock from your own sources. Turn on *Shops stock from your
@@ -636,7 +638,8 @@ trades out itself. For GMs upgrading a world:
 - Containers stocked as separate items, one each
 - Original item descriptions and SRD prices throughout
 
-[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.5.1...HEAD
+[Unreleased]: https://github.com/mikiross87/merchant-presets/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/mikiross87/merchant-presets/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/mikiross87/merchant-presets/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/mikiross87/merchant-presets/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/mikiross87/merchant-presets/compare/v2.3.0...v2.4.0
