@@ -27,7 +27,7 @@ class ActorSheetV2 {
   _toggleDisabled(disabled) { this.disabled = disabled; }
   async _onFirstRender() {}
   async _onRender() { if (!this.isEditable) this._toggleDisabled(true); }
-  render() { this.renders++; }
+  render(options = {}) { this.renders++; this.lastRender = options; }
   async _prepareContext() { return {}; }
   // HandlebarsApplicationMixin#_preSyncPartState (handlebars-application.mjs): each `scrollable`
   // selector's offset in the outgoing part, which `_syncPartState` puts back on the new one.
@@ -1978,21 +1978,45 @@ test("the Sell tab groups the pack by kind of good, and its category narrows onl
   assert.equal(buy.categories.find(c => c.active).id, "all", "the Buy tab keeps its own category");
 });
 
-test("picking a category starts its list at the top; other re-renders keep the scroll (#335)", () => {
-  const { sheet } = openShop();
+/** The selectors core would put back after a render with these options (#335). */
+async function savedScroll(sheet, options) {
   const prior = { querySelector: selector => ({ scrollTop: 120, scrollLeft: 0, selector }) };
-  const saved = () => {
-    const state = {};
-    sheet._preSyncPartState("body", {}, prior, state);
-    return state.scrollPositions.map(([selector]) => selector);
-  };
+  const state = {};
+  await sheet._preRender({}, options);
+  sheet._preSyncPartState("body", {}, prior, state);
+  return state.scrollPositions.map(([selector]) => selector);
+}
+
+test("picking a category starts its list at the top; other re-renders keep the scroll (#335)", async () => {
+  const { sheet } = openShop();
   act(sheet, "selectCategory", { category: "weapons" });
-  assert.ok(!saved().includes(".shop-stock"), "the Buy list drops All goods' offset");
-  assert.ok(saved().includes(".shop-stock"), "the next re-render (a purchase) keeps the Buy list where it is");
+  assert.ok(!(await savedScroll(sheet, sheet.lastRender)).includes(".shop-stock"), "the Buy list drops All goods' offset");
+  assert.ok((await savedScroll(sheet, {})).includes(".shop-stock"), "the next re-render (a purchase) keeps the Buy list where it is");
   act(sheet, "selectCategory", { kind: "sell", category: "gear" });
-  const afterSell = saved();
+  const afterSell = await savedScroll(sheet, sheet.lastRender);
   assert.ok(!afterSell.includes(".sell-stock"), "the Sell list drops its offset too");
   assert.ok(afterSell.includes(".shop-stock") && afterSell.includes(".settings-body"), "only the list whose category changed");
+});
+
+test("a category pick whose render never comes leaves the next re-render's scroll alone (#341 review)", async () => {
+  const { sheet } = openShop();
+  act(sheet, "selectCategory", { category: "weapons" });
+  // The window closed, or the render failed, before it synced; a purchase re-renders later.
+  assert.ok((await savedScroll(sheet, {})).includes(".shop-stock"));
+});
+
+test("a narrow window's category dropdown also starts the list at the top (#341 review)", async () => {
+  const { sheet } = openShop();
+  const listeners = {};
+  const select = { value: "", dataset: { kind: "sell" }, classList: { contains: () => false },
+    addEventListener: (type, fn) => { listeners[type] = fn; } };
+  sheet.element = { querySelector: () => null, querySelectorAll: selector => (selector === ".mp-category-native" ? [select] : []) };
+  await sheet._onRender({}, {});
+  select.value = "gear";
+  listeners.change();
+  assert.equal(sheet._sellCategory, "gear");
+  const saved = await savedScroll(sheet, sheet.lastRender);
+  assert.ok(!saved.includes(".sell-stock") && saved.includes(".shop-stock"));
 });
 
 test("the Buyer Picker lists no merchants, and each group alphabetically (design n9I5aQ)", async t => {
