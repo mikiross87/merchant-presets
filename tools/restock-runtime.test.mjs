@@ -844,7 +844,7 @@ test("a preset table with an edited quantity or New lines still stocks from the 
 test("unticking the SRD sells a ticked book's reprint in place of a line, and drops the lines nobody reprints (#251)", async () => {
   const { shop, api, restock, configure } = await setUpSources("Fletcher_Woodworker_Village_");
   await restock();
-  assert.equal(byName(shop, "Arrows")[0]._stats.compendiumSource, SRD_ARROWS);
+  assert.equal(byName(shop, "Arrows")[0]._stats.compendiumSource, HB_ARROWS, "ticked too, the book's copy already wins");
   await configure({ "dnd5e.equipment24": false });
   await restock();
   const arrows = byName(shop, "Arrows");
@@ -857,6 +857,24 @@ test("unticking the SRD sells a ticked book's reprint in place of a line, and dr
   assert.equal(dropped.length, 16);
   assert.ok(!dropped.some(d => d.id === "ow3T8BuYwdTVUwFA"), "the Arrows line isn't dropped");
   assert.ok(dropped.every(d => d.book === "SRD 5.2"), "each names the unticked book as Configure Sources tags it");
+});
+
+test("a ticked book's copy wins over a ticked SRD's line, and the shelf item still matches its line (#251)", async () => {
+  const { shop, api, restock } = await setUpSources("Fletcher_Woodworker_Village_");
+  await restock();
+  const arrows = byName(shop, "Arrows");
+  assert.equal(arrows.length, 1, "one copy, not the SRD's beside the book's");
+  assert.equal(arrows[0]._stats.compendiumSource, HB_ARROWS);
+  assert.equal(api.bundleOf(arrows[0]), 20);
+  assert.ok(!sourced(shop).restock.goods.some(g => g.name === "Arrows"), "a swapped line is the shop's own, not a sourced good");
+  await restock();
+  assert.equal(byName(shop, "Arrows").length, 1, "a second restock rerolls it in place");
+});
+
+test("with the setting off, the line keeps the SRD's copy though a ticked book has a reprint (#251)", async () => {
+  const { shop, restock } = await setUpSources("Fletcher_Woodworker_Village_", { on: false });
+  await restock();
+  assert.equal(byName(shop, "Arrows")[0]._stats.compendiumSource, SRD_ARROWS);
 });
 
 test("unticking Merchant Goods drops the meals, lodging and services (#251)", async () => {
@@ -1126,7 +1144,8 @@ test("a shop's own count replaces the default: a number is fixed, a percentage i
   const village = record.count;
   assert.ok(record.pool >= 500 && record.pool <= 502, `${record.pool}: the pool the record keeps, 500 and the odd extra good`);
   assert.ok(village >= 6 && village <= 7, `${village}: 0.3 of √500`);
-  assert.equal((await draw(null)).count, village, "null is the default too, from the same seed");
+  const blank = (await draw(null)).count;
+  assert.ok(blank >= 6 && blank <= 7, `${blank}: null is the default too (a fraction rounds by chance, and the seed moves with the test before it)`);
   assert.equal((await draw(7)).count, 7);
   assert.equal((await draw(0)).count, 0);
   const tenth = (await draw("10%")).count;

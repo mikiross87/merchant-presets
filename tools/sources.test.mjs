@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, bookName, defaultCount, drawCount, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
+import { BOOK_IDENTIFIERS, bandFormula, bookName, defaultCount, drawCount, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -321,6 +321,40 @@ test("only the system's lines are reprinted: an unticked line of ours, or any ot
   assert.deepEqual(resolveLine(line("merchant-presets.goods", "abc"), breastplate, ctx), { status: "dropped", pack: "merchant-presets.goods" });
   assert.deepEqual(resolveLine(line("other-module.book", "abc"), breastplate, ctx), { status: "dropped", pack: "other-module.book" });
   assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), breastplate, ctx), { status: "reprint", uuid: line("hb.armoury", "hb1") });
+});
+
+test("a ticked SRD line draws a ticked book's copy, else stays as it is (#251)", () => {
+  const srd = line("dnd5e.equipment24", "abc");
+  const withCopy = boxes(["dnd5e.equipment24", "x.book"], book("dnd5e.equipment24", [{ id: "abc", identifier: "longsword" }]), book("x.book", [{ id: "new", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(srd, own, withCopy), { status: "reprint", uuid: line("x.book", "new") });
+  const noCopy = boxes(["dnd5e.equipment24", "x.book"], book("dnd5e.equipment24", [{ id: "abc", identifier: "longsword" }]), book("x.book", [{ id: "n", identifier: "dagger" }]));
+  assert.deepEqual(resolveLine(srd, own, noCopy), { status: "as-is", uuid: srd });
+  const unticked = boxes(["x.book"], book("x.book", [{ id: "n", identifier: "dagger" }]));
+  assert.deepEqual(resolveLine(srd, own, unticked), { status: "dropped", pack: "dnd5e.equipment24" });
+});
+
+test("another ticked system pack is not a book's copy (#251)", () => {
+  const ctx = boxes(["dnd5e.equipment24", "dnd5e.items"], book("dnd5e.items", [{ id: "n", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, ctx), { status: "as-is", uuid: line("dnd5e.equipment24", "abc") });
+});
+
+test("the DMG's own identifier finds the copy of an item the SRD names differently, after id and identifier (#251)", () => {
+  const haversack = { type: "weapon", identifier: "handy-haversack" };
+  const ctx = boxes(["dnd5e.equipment24", "x.book"], book("x.book", [{ id: "h", identifier: "hewards-handy-haversack" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), haversack, ctx), { status: "reprint", uuid: line("x.book", "h") });
+  const both = boxes(["x.book", "y.book"], book("x.book", [{ id: "h", identifier: "hewards-handy-haversack" }]), book("y.book", [{ id: "s", identifier: "handy-haversack" }]));
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), haversack, both), { status: "reprint", uuid: line("y.book", "s") }, "the SRD's identifier outranks the table");
+  assert.equal(Object.keys(BOOK_IDENTIFIERS).length, 17);
+  assert.equal(BOOK_IDENTIFIERS["regeneration-ioun-stone"], "regneration-ioun-stone");
+  assert.ok(Object.isFrozen(BOOK_IDENTIFIERS));
+});
+
+test("a copy of another type is no swap, and our own ticked pack's lines are never swapped (#251)", () => {
+  const ctx = boxes(["merchant-presets.goods", "x.book"], ["x.book", [{ id: "abc", type: "equipment", identifier: "longsword", uuid: line("x.book", "abc") }]]);
+  assert.deepEqual(resolveLine(line("dnd5e.equipment24", "abc"), own, boxes(["x.book", "dnd5e.equipment24"], ...ctx.indexes)), { status: "as-is", uuid: line("dnd5e.equipment24", "abc") });
+  const mine = line("merchant-presets.goods", "abc");
+  const copy = boxes(["merchant-presets.goods", "x.book"], book("x.book", [{ id: "abc", identifier: "longsword" }]));
+  assert.deepEqual(resolveLine(mine, own, copy), { status: "as-is", uuid: mine });
 });
 
 test("isMagic reads properties as an array, a set or an object of flags, and never throws (#251 review)", () => {

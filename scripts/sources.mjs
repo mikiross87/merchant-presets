@@ -332,11 +332,38 @@ export function sampleSources(candidates, { tier, clock, seed, formula, count = 
 }
 
 /**
- * What one line of a shop's curated stock table becomes under Configure Sources: kept when its pack
- * is ticked (or is not a compendium at all), else the same item reprinted in a ticked pack (same
- * document id and type, then the same identifier and type, first pack by collection id), else
- * dropped. Only the system's lines are reprinted: an unticked line of ours (or another module's)
- * is dropped, though many of our goods carry an SRD identifier (a Breastplate +1 is a breastplate). A line whose document is missing from a ticked pack is left `as-is` for the runtime.
+ * The DMG's identifier for each SRD item it names differently, the SRD having dropped the names
+ * (#251): the last thing `resolveLine` tries to find a book's copy by.
+ */
+export const BOOK_IDENTIFIERS = Object.freeze({
+  "instant-fortress": "daerns-instant-fortress",
+  "handy-haversack": "hewards-handy-haversack",
+  "iron-bands": "iron-bands-of-bilarro",
+  "marvelous-pigments": "nolzurs-marvelous-pigments",
+  "crawler-mucus": "carrion-crawler-mucus",
+  "regeneration-ioun-stone": "regneration-ioun-stone",
+  "apparatus-of-the-crab": "apparatus-of-kwalish",
+  "mysterious-deck": "deck-of-many-things",
+  "spiders-sting": "lolths-sting",
+  "dragon-orb": "orb-of-dragonkind",
+  "feather-token": "quaals-feather-token",
+  "anchor-feather-token": "anchor-quaals-feather-token",
+  "bird-feather-token": "bird-quaals-feather-token",
+  "fan-feather-token": "fan-quaals-feather-token",
+  "swan-boat-feather-token": "swan-boat-quaals-feather-token",
+  "tree-feather-token": "tree-quaals-feather-token",
+  "whip-feather-token": "whip-quaals-feather-token"
+});
+
+/**
+ * What one line of a shop's curated stock table becomes under Configure Sources: a ticked book's
+ * copy of the item when one exists, whether or not the line's own pack is ticked (the same document
+ * id and type, then the same identifier and type, then the book's identifier from `BOOK_IDENTIFIERS`;
+ * first pack by collection id), else kept when its pack is ticked (or is not a compendium at all),
+ * else dropped. Only the system's lines are swapped for a copy: a line of ours (or another module's)
+ * is kept or dropped with its pack, though many of our goods carry an SRD identifier (a
+ * Breastplate +1 is a breastplate). A line whose document is missing from a ticked pack is left
+ * `as-is` for the runtime.
  *
  * @param {string} uuid  the line's `documentUuid`
  * @param {{type: string, identifier: string}} original  the line's own item, read from its document
@@ -348,9 +375,11 @@ export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
   const match = /^Compendium\.(.+)\.Item\.([^.]+)$/.exec(uuid);
   if (!match) return { status: "as-is", uuid };
   const [, pack, id] = match;
-  if (ticked(pack)) return { status: "as-is", uuid };
-  if (!pack.startsWith("dnd5e.")) return { status: "dropped", pack };
-  const others = [...indexes].filter(([collection]) => collection !== pack).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const kept = ticked(pack);
+  if (!pack.startsWith("dnd5e.")) return kept ? { status: "as-is", uuid } : { status: "dropped", pack };
+  // A ticked SRD pack's own items are the line, not its copies: only a book's pack reprints it.
+  const others = [...indexes].filter(([collection]) => collection !== pack && !(kept && collection.startsWith("dnd5e.")))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const find = test => {
     for (const [, entries] of others) {
       const hit = entries.find(e => e.type === type && test(e));
@@ -358,7 +387,9 @@ export function resolveLine(uuid, { type, identifier }, { ticked, indexes }) {
     }
     return null;
   };
-  return find(e => e.id === id) ?? (identifier ? find(e => e.identifier === identifier) : null) ?? { status: "dropped", pack };
+  const book = BOOK_IDENTIFIERS[identifier];
+  return find(e => e.id === id) ?? (identifier ? find(e => e.identifier === identifier) : null)
+    ?? (book ? find(e => e.identifier === book) : null) ?? (kept ? { status: "as-is", uuid } : { status: "dropped", pack });
 }
 
 /**

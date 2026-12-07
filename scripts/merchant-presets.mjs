@@ -316,7 +316,7 @@ for (const hook of ["createSetting", "updateSetting"]) {
  * Every Item pack Configure Sources leaves ticked (never ours or the system's), indexed, with the
  * SRD's identifiers to keep its reprints out. Read on first use, kept until Configure Sources changes.
  *
- * @returns {Promise<{config: object, packs: Map<string, {book: string, entries: object[]}>, srdIdentifiers: Set<string>}>}
+ * @returns {Promise<{config: object, packs: Map<string, {book: string, entries: object[]}>, srdIdentifiers: Set<string>, srdLines: Map<string, {type: string, identifier: string}>}>}
  */
 function sourceIndex() {
   sourceCache ??= readSources().catch(err => { sourceCache = null; throw err; });
@@ -356,7 +356,9 @@ async function readSources() {
   const srd = game.packs.get("dnd5e.equipment24");
   const srdIndex = srd ? await srd.getIndex({ fields: ["system.identifier"] }) : [];
   const srdIdentifiers = new Set([...srdIndex].map(e => e.system?.identifier).filter(Boolean));
-  return { config, packs, srdIdentifiers };
+  // What each SRD line is, for `resolveLine`, so a restock reads no document to find its book's copy.
+  const srdLines = new Map([...srdIndex].map(e => [e.uuid, { type: e.type, identifier: e.system?.identifier ?? "" }]));
+  return { config, packs, srdIdentifiers, srdLines };
 }
 
 /**
@@ -420,8 +422,8 @@ async function drawOf(doc, uuid, formula) {
  * that line's drawn copy and have nothing to replace it with, so the whole
  * restock waits for the table to resolve (#135 review).
  *
- * With `sources` (`sourcesFor`, #251), a line whose pack Configure Sources leaves unticked draws a
- * ticked book's reprint, or is dropped; then the sample drawn from the sources joins the draw. What
+ * With `sources` (`sourcesFor`, #251), a line of the system's draws a ticked book's copy when there
+ * is one, and a line whose pack Configure Sources leaves unticked is dropped when there is not; then the sample drawn from the sources joins the draw. What
  * it took is noted on `sources.sourced` (`{count, pool, books, goods, dropped}`) for Settings to show: the
  * sourced goods that reach the shelf (in stock, and not named like a good drawn before it, which
  * wins the shelf, schedule.mjs `dedupedByName`) as `goods` (`{name, book}`), their count, the size of the pool they came from and the books'
@@ -439,10 +441,10 @@ async function drawsFor(table, restock, sources = null) {
     const id = result.id ?? result._id;
     let uuid = result.documentUuid;
     const pack = /^Compendium\.(.+)\.Item\.[^.]+$/.exec(uuid)?.[1];
-    if (sources && pack && !ticked(pack)) {
-      // Configure Sources doesn't stop fromUuid, so the line's own item still says what it is.
-      const own = await fromUuid(uuid).catch(() => null);
-      const line = resolveLine(uuid, { type: own?.type, identifier: own?.system?.identifier ?? "" }, { ticked, indexes });
+    if (sources && pack && (!ticked(pack) || pack.startsWith("dnd5e."))) {
+      // The SRD's index says what its line is; Configure Sources doesn't stop fromUuid, so another pack's line is read.
+      const own = sources.index.srdLines.get(uuid) ?? await fromUuid(uuid).catch(() => null);
+      const line = resolveLine(uuid, { type: own?.type, identifier: own?.system?.identifier ?? own?.identifier ?? "" }, { ticked, indexes });
       if (line.status === "dropped") { dropped.push({ id, book: bookOf(pack) }); continue; }
       uuid = line.uuid;
     }
