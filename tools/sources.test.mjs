@@ -515,8 +515,8 @@ test("drawable keeps what sampleSources could draw on the clock: a rarity the ti
     { uuid: "d", rarity: "common", price: { value: 5, denomination: "zz" } }, { uuid: "e", rarity: "veryRare", price: undefined }
   ];
   const ids = (clock, rarity) => drawable(rows, { tier: "Town", clock, rarity }).map(c => c.uuid);
-  assert.deepEqual(ids("magic"), ["a"], "no rarity, an artifact or one above the tier has odds of none");
-  assert.deepEqual(ids("magic", "veryRare"), ["a", "e"], "raised, very rare has odds");
+  assert.deepEqual(ids("magic"), ["a", "d"], "no rarity, an artifact or one above the tier has odds of none; the price is not read");
+  assert.deepEqual(ids("magic", "veryRare"), ["a", "d", "e"], "raised, very rare has odds");
   assert.deepEqual(ids("restock"), ["a", "b", "c"], "an unreadable price is never drawn");
 });
 

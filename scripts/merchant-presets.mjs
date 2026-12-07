@@ -21,7 +21,7 @@ import { activeDeal } from "./deals.mjs";
 import { allowedSkills, callable, checkRollMessage, haggleCard, haggleCardView, haggleEnds, resolveCall, validCall } from "./haggle.mjs";
 import { coinsFor, effectiveRates } from "./pricing.mjs";
 import { DRINK_IDENTIFIERS, partOfDay, shelfCardProperties } from "./shop-view.mjs";
-import { bookName, excluded, holdsClasses, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
+import { bookName, drawable, excluded, holdsClasses, isMagic, planSourcesDefault, propertiesOf, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable } from "./sources.mjs";
 import { onPresetTable } from "./shop-settings.mjs";
 import { shopFrom, validateShop } from "./schema.mjs";
 import {
@@ -456,7 +456,7 @@ async function drawsFor(table, restock, sources = null) {
     draws.push(await drawOf(doc, uuid, quantityFormula(restock, id)));
   }
   if (!sources) return draws;
-  const candidates = sourcedCandidates(sources);
+  const candidates = drawable(sourcedCandidates(sources), { tier: sources.tier, clock: sources.clock, rarity: sources.rarity });
   const books = new Map(candidates.map(c => [c.uuid, c.book]));
   const lines = sampleSources(candidates, { tier: sources.tier, clock: sources.clock, seed: sources.seed, formula: restock.sources ?? null,
     count: sources.count, rarity: sources.rarity });

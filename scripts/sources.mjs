@@ -297,6 +297,18 @@ function seeded(seed) {
 }
 
 /**
+ * The candidates `sampleSources` could ever draw on this clock: on the magic one a rarity the tier
+ * (or the raised ceiling) has odds for, on the everyday one a price that reads. The pool a count
+ * grows with, and the one Settings reports, holds only these.
+ *
+ * @param {{rarity: string, price: object}[]} candidates
+ * @param {{tier: "Village"|"Town"|"City", clock: "restock"|"magic", rarity?: string|null}} opts
+ */
+export function drawable(candidates, { tier, clock, rarity = null }) {
+  return candidates.filter(c => clock === "magic" ? rareOdds(c.rarity, tier, rarity) != null : priceGp(c.price) !== null);
+}
+
+/**
  * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
  * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
  * and stops at the cap, a find being one copy. The cap is `drawCount`: grown with the candidates
@@ -309,8 +321,8 @@ function seeded(seed) {
  */
 export function sampleSources(candidates, { tier, clock, seed, formula, count = null, rarity = null }) {
   const rand = seeded(seed);
-  const cap = drawCount(count, { tier, pool: candidates.length, rand });
-  const order = [...candidates];
+  const order = drawable(candidates, { tier, clock, rarity });
+  const cap = drawCount(count, { tier, pool: order.length, rand });
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
