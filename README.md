@@ -395,9 +395,9 @@ boxes in dnd5e's **Configure Sources** (the Compendium Browser's sources):
   whatever its size; artifacts are never stocked. Items that duplicate an SRD
   item, cost nothing, or are rarer than the shop sells are left out, and so
   are compendiums that hold classes or subclasses.
-- **The shops' own lines follow the boxes too.** Untick SRD 5.2 and a shop
-  sells a ticked book's copy of each good instead, or stops selling it while no
-  ticked book has one. Untick *Merchant Goods* and the meals, lodging, services
+- **The shops' own lines follow the boxes too.** A shop sells a ticked book's
+  copy of a good (the PHB's or the DMG's, say) in place of the SRD's, and
+  untick SRD 5.2 and it stops selling the goods no ticked book has. Untick *Merchant Goods* and the meals, lodging, services
   and spell components leave the shelves.
 - **Untick a source and its goods leave at the next restock.** Goods players
   bought, and goods you added by hand, stay.

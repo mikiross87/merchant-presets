@@ -24,8 +24,9 @@ than for the code. Reference the issue or PR it closes.
   like 5%, and blank shows what the last restock came to. Its magic
   shelf can reach very rare goods (1 restock in 20) or legendary ones
   (1 in 50) whatever the shop's size; artifacts are never stocked.
-  Untick SRD 5.2 and a shop sells a ticked book's copy of each good
-  instead, or stops selling it if no book has one; untick Merchant Goods
+  A shop sells a ticked book's copy of a good (the PHB's or the DMG's)
+  in place of the SRD's, and untick SRD 5.2 and it stops selling the goods
+  no book has; untick Merchant Goods
   and the meals, lodging and services leave. Settings → Restock shows
   what the last restock drew and from which books, lists those goods at
   the top of the quantity list, and names the unticked book on each line
