@@ -659,6 +659,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
    */
   async _preRender(context, options) {
     await super._preRender?.(context, options);
+    this.#scrollToTop = options.mpScrollToTop ?? null;
     this._openPopover = this.element?.querySelector("[popover]:popover-open")?.id ?? null;
     const search = this.element?.querySelector(".buyer-search");
     this._buyerSearch = search?.value ?? "";
@@ -713,8 +714,7 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     for (const select of this.element?.querySelectorAll(".mp-category-native") ?? []) {
       select.addEventListener("change", () => {
         if (select.classList.contains("mp-section-native")) return this.#jumpToSection(select.value, { fromDropdown: true });
-        this.#pickCategory(select.dataset.kind, select.value);
-        this.render();
+        this.render(this.#pickCategory(select.dataset.kind, select.value));
       });
     }
     // The Settings form scrolls as one page: its nav follows the section being read (#172).
@@ -1316,18 +1316,20 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
   }
 
   static #onSelectCategory(_event, target) {
-    this.#pickCategory(target.dataset.kind, target.dataset.category);
-    this.render({ parts: ["body"] });
+    this.render({ parts: ["body"], ...this.#pickCategory(target.dataset.kind, target.dataset.category) });
   }
 
-  /** Shows a category on Buy or Sell, from its first good (#335). */
+  /**
+   * Shows a category on Buy or Sell, from its first good (#335): the render options that start
+   * its list at the top, where core would put back the offset it had before.
+   */
   #pickCategory(kind, category) {
     if (kind === "sell") this._sellCategory = category;
     else this._activeCategory = category;
-    this.#scrollToTop = kind === "sell" ? ".sell-stock" : ".shop-stock";
+    return { mpScrollToTop: kind === "sell" ? ".sell-stock" : ".shop-stock" };
   }
 
-  /** The list a category pick starts at the top: core would put back the offset it had before (#335). */
+  /** The list this render starts at the top, read from its own options so no other render inherits it. */
   #scrollToTop = null;
 
   /** @override */
@@ -1337,7 +1339,6 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
     const kept = ([selector]) => selector !== this.#scrollToTop;
     state.scrollPositions = state.scrollPositions?.filter(kept);
     state.scrollSnapshots = state.scrollSnapshots?.filter(kept);
-    this.#scrollToTop = null;
   }
 
   static async #onAddLine(_event, target) {
