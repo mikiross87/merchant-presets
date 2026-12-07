@@ -210,7 +210,8 @@ test("a restock draws its tier's count from the pool, the same lines for the sam
   assert.deepEqual(draw("shelf/1000"), a);
   assert.notDeepEqual(draw("shelf/2000"), a);
   assert.equal(new Set(a.map(l => l.uuid)).size, 12);
-  assert.ok(a.every(l => l.formula === "2d6+4"));
+  assert.ok(a.every(l => l.formula === "1d6+2"), "a book's goods come in at the Village stack sizes, whatever the shop's size");
+  assert.ok(sampleSources(many(100), { tier: "City", clock: "restock", seed: "s", formula: null }).every(l => l.formula === "1d6+2"), "a City shop too");
   const count = tier => sampleSources(many(100), { tier, clock: "restock", seed: "s", formula: null }).length;
   assert.deepEqual(["Village", "Town", "City"].map(count), [3, 6, 10], "0.3, 0.6 and 1 of √100");
   assert.deepEqual(sampleSources([], { tier: "City", clock: "restock", seed: "s", formula: null }), []);

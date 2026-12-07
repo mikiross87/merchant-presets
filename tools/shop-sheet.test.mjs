@@ -2736,8 +2736,8 @@ test("the magic clock's Each row says one of each, with no formula to apply (#25
   assert.match(withField, /Sources\.EachPlain"/);
   assert.match(without.slice(0, without.indexOf("{{/if}}")), /data-pen="Sources plain">\{\{localize "MERCHANT_PRESETS\.Shop\.Settings\.Restock\.Sources\.OneEach"\}\}/);
   const en = JSON.parse(readFileSync(new URL("../lang/en.json", import.meta.url), "utf8")).MERCHANT_PRESETS.Shop.Settings.Restock;
-  assert.equal(en.Sources.OneEach, "one of each");
-  assert.equal(en.Sources.EachPlain, "how many of each; blank: the cheaper the good, the more come in");
+  assert.equal(en.Sources.OneEach, "one of each good from your books");
+  assert.equal(en.Sources.EachPlain, "how many of each good from your books; blank: the cheaper, the more");
   assert.equal(en.Sources.ByPrice, "by price");
 });
 
@@ -2956,6 +2956,10 @@ test("Restock shows the From your sources rows with the count, the formula and w
     value: "1d4", field: true, countValue: "3", expected: 4, placeholder: "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.About", count: 4, books: ["Homebrew Armoury", "Homebrew Trinkets"], rarity: undefined,
     drew: "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Drew", refused: null, countRefused: null });
   assert.deepEqual(quantities.map(q => [q.id, !!q.dropped]), [["r1", false], ["r2", true]]);
+  const localize = globalThis.game.i18n.localize;
+  globalThis.game.i18n.localize = (key, data) => (data?.books ? data.books : localize(key, data));
+  t.after(() => { globalThis.game.i18n.localize = localize; });
+  assert.equal((await restockOf(sheet)).sources.drew, "Homebrew Armoury · Homebrew Trinkets", "books apart by dots: a title can hold a comma");
   assert.equal(quantities[1].book, "SRD 5.2", "the book that is unticked");
   assert.equal(quantities[1].offReason, "MERCHANT_PRESETS.Shop.Settings.Restock.Sources.Off");
 });
