@@ -346,6 +346,7 @@ export const BOOK_IDENTIFIERS = Object.freeze({
   "mysterious-deck": "deck-of-many-things",
   "spiders-sting": "lolths-sting",
   "dragon-orb": "orb-of-dragonkind",
+  "efficient-quiver": "quiver-of-ehlonna",
   "feather-token": "quaals-feather-token",
   "anchor-feather-token": "anchor-quaals-feather-token",
   "bird-feather-token": "bird-quaals-feather-token",
