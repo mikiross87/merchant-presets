@@ -319,7 +319,7 @@ export function drawable(candidates, { tier, clock, rarity = null }) {
 
 /**
  * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
- * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
+ * each priced by `formula` or its Village band (a book's goods come in a few at a time, whatever the shop's size); `magic` rolls each shuffled candidate 1 in its rarity's odds
  * and stops at the cap, a find being one copy. The cap is `drawCount`: grown with the candidates
  * (unless the shop sets a `count` of its own, a number or a "N%"); `rarity` is what
  * the shop's highest rarity was raised to.
@@ -346,7 +346,7 @@ export function sampleSources(candidates, { tier, clock, seed, formula, count = 
     } else {
       const gp = priceGp(c.price);
       if (gp === null) continue;
-      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(gp, tier) });
+      lines.push({ uuid: c.uuid, formula: formula ?? bandFormula(gp, "Village") });
     }
   }
   return lines;

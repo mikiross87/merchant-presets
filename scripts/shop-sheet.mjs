@@ -2928,7 +2928,8 @@ const ShopSheet = hasApplicationsApi ? class ShopSheet extends foundry.applicati
   #sourcesContext(row, tier, restocked) {
     const word = key => game.i18n.localize(`MERCHANT_PRESETS.Shop.Settings.Restock.Sources.${key}`);
     const refusal = key => this._refused.get(key);
-    const books = row.books.join(", ");
+    // A title can hold a comma ("The Griffon's Saddlebag, Book One"), so dots keep the books apart.
+    const books = row.books.join(" · ");
     const drew = !restocked ? "" : !row.count ? word("DrewNone")
       : game.i18n.localize(`MERCHANT_PRESETS.Shop.Settings.Restock.Sources.${row.count === 1 ? "DrewOne" : "Drew"}`, { count: row.count, books });
     // Blank is the count that grows with the books; the field says what it came to last time.
