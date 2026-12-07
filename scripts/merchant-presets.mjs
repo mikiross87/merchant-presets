@@ -682,7 +682,9 @@ async function restockNow(actor, { at = game.time.worldTime, clock = "restock" }
     ...(plan.currency != null ? { "system.currency.gp": plan.currency } : {}),
     [`flags.${MODULE}.${CLOCK_FLAGS[clock].last}`]: at,
     // What came from the sources (#251), for Settings → Restock to show.
-    ...(sources ? { [`flags.${MODULE}.sourced.${clock}`]: sources.sourced } : {}),
+    // A restock that took nothing leaves no record of an older one for Settings to show.
+    ...(sources ? { [`flags.${MODULE}.sourced.${clock}`]: sources.sourced }
+      : actor.flags?.[MODULE]?.sourced?.[clock] ? { [`flags.${MODULE}.sourced.-=${clock}`]: null } : {}),
     ...(markNew && plan.fresh ? { [`flags.${MODULE}.restockedAt`]: at } : {})
   });
   await syncStockWeight(actor);        // the shelf and the till have both just moved
