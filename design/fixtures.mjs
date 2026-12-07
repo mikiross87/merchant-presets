@@ -445,17 +445,19 @@ const tickSources = `const Packs = foundry.documents.collections.CompendiumColle
   await game.settings.set("dnd5e", "packSourceConfiguration", ticked);`;
 /**
  * Puts goods on the shop's shelf as a sourced restock leaves them (an in-page statement, `shop` in
- * scope): `[name, book, quantity, sort, new]` rows, drawn by the clock's key, and the clock's record.
- * They go with the frames' other extras (`fixtureExtra`).
+ * scope): `[name, book, quantity, sort, new]` rows, drawn by the clock's key, and the clock's record,
+ * which says the books had `pool` goods for this shop: what a blank count of a Town came to is
+ * 0.6 × √pool, the "about N" the field shows (44 gives 4, 25 gives 3). They go with the frames'
+ * other extras (`fixtureExtra`).
  */
-const sourcedShelf = (clock, rows, dropped) => `{
+const sourcedShelf = (clock, pool, rows, dropped) => `{
   const all = Object.fromEntries(${JSON.stringify(SOURCE_PACKS)}.flatMap(([, , items]) => items.map(i => [i.name, i])));
   const shelf = shop.flags["merchant-presets"].shelf;
   const key = ${JSON.stringify(clock)} === "magic" ? \`\${shelf}/magic\` : shelf;
   await shop.createEmbeddedDocuments("Item", ${JSON.stringify(rows)}.map(([name, , quantity, sort, isNew]) => foundry.utils.mergeObject(foundry.utils.deepClone(all[name]),
     { sort, "system.quantity": quantity, "flags.merchant-presets": { drawn: key, newAt: isNew ? ${opening(0)} : null, fixtureExtra: true } })));
   const books = [...new Set(${JSON.stringify(rows.map(r => r[1]))})].sort();
-  await shop.update({ "flags.merchant-presets.sourced.${clock}": _replace({ count: ${rows.length}, books,
+  await shop.update({ "flags.merchant-presets.sourced.${clock}": _replace({ count: ${rows.length}, pool: ${pool}, books,
     goods: ${JSON.stringify(rows.map(([name, book]) => ({ name, book })))}, dropped: [${dropped}] }) });
 }`;
 const sourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
@@ -463,7 +465,7 @@ const sourcesTab = openShop({ tab: "settings", autoRestock: true, sources: true,
   ${tickSources}
   const bell = (await fromUuid(shop.flags["merchant-presets"].shop.restock.table)).results.find(r => r.name === "Bell");
   await shop.update({ "flags.merchant-presets.shop.restock.sources": null, "flags.merchant-presets.shop.restock.sourcesCount": null });
-  ${sourcedShelf("restock", [["Ironwood Glaive", "Homebrew Armoury", 3, 1], ["Brass Whistle Charm", "Homebrew Trinkets", 6, 2],
+  ${sourcedShelf("restock", 44, [["Ironwood Glaive", "Homebrew Armoury", 3, 1], ["Brass Whistle Charm", "Homebrew Trinkets", 6, 2],
     ["Scale Hauberk", "Homebrew Armoury", 1, 3], ["Waxed Satchel", "Homebrew Trinkets", 4, 4]], "{ id: bell.id, book: \"SRD 5.2\" }")}
   shop.sheet._settingsSection = "restock";`,
   then: `app.element.querySelector('.mp-nav-link[data-section="restock"]').click();` });
@@ -479,7 +481,7 @@ const magicSourcesTab = openShop({ tab: "settings", autoRestock: true, sources: 
   await shop.items.getName("Longsword +1").update({ "flags.merchant-presets.newAt": null });
   ${tickSources}
   const shortsword = (await fromUuid(shop.flags["merchant-presets"].shop.magic.table)).results.find(r => r.name === "Shortsword +1");
-  ${sourcedShelf("magic", [["Stormglass Buckler", "Homebrew Armoury", 1, 500], ["Emberforged Axe", "Homebrew Armoury", 1, 400, true]], "{ id: shortsword.id, book: \"SRD 5.2\" }")}`,
+  ${sourcedShelf("magic", 25, [["Stormglass Buckler", "Homebrew Armoury", 1, 500], ["Emberforged Axe", "Homebrew Armoury", 1, 400, true]], "{ id: shortsword.id, book: \"SRD 5.2\" }")}`,
   then: toMagic });
 /** The Storefront's bill: the frames' three lines. The player's frame can't clear deals; a GM frame run first does. */
 const BASKET = [["Longsword", 1], ["Handaxe", 2], ["Javelin", 10]];
