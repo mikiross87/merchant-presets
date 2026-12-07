@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { bandFormula, bookName, defaultShare, drawCount, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
+import { bandFormula, bookName, defaultCount, drawCount, excluded, holdsClasses, isMagic, parseCount, planSourcesDefault, priceGp, rareOdds, resolveLine, routeOf, sampleSources, scannablePacks, shopKindOfTable, tierRarity } from "../scripts/sources.mjs";
 
 const entry = (type, sub, over = {}) => ({ type, system: { type: { value: sub }, ...over } });
 const magic = { properties: ["mgc"] };
@@ -47,13 +47,61 @@ test("routes nothing else", () => {
   assert.equal(routeOf({ type: "spell", system: {} }), null);
   assert.equal(routeOf(entry("equipment", "vehicle")), null);
   assert.equal(routeOf(entry("equipment", "wondrous")), null, "mundane wondrous has no row");
-  assert.equal(routeOf(entry("loot", "gear", magic)), null, "magic gear is not mundane gear");
-  assert.equal(routeOf(entry("tool", "art")), null);
+  assert.equal(routeOf(entry("weapon", "natural")), null);
+  assert.equal(routeOf(entry("weapon", "siege")), null);
+  assert.equal(routeOf(entry("weapon", "improv")), null);
+  assert.equal(routeOf(entry("weapon", "")), null);
+  assert.equal(routeOf(entry("loot", "resource")), null, "a mundane resource is nobody's stock");
+  assert.equal(routeOf(entry("loot", "resource", magic)), null, "nor a magic one");
+  assert.equal(routeOf(entry("loot", "mystery")), null);
+  assert.equal(routeOf(entry("consumable", "light")), null, "a mundane consumable of an armour kind");
+  assert.equal(routeOf(entry("equipment", "mystery")), null);
+  assert.equal(routeOf(entry("equipment", "mystery", magic)), null, "only the empty kind takes a catch-all");
+});
+
+test("routes the rows added with the square-root count (#251, 2026-12-07)", () => {
+  const rows = [
+    [entry("weapon", "advancedMelee"), "armourer-blacksmith"],
+    [entry("weapon", "exoticRANGED"), "fletcher-woodworker"],
+    [entry("weapon", "advancedRanged"), "fletcher-woodworker"],
+    [entry("weapon", "", magic), "armourer-blacksmith"],
+    [entry("weapon", "improv", magic), "arcane-store"],
+    [entry("weapon", "natural", magic), null],
+    [entry("tool", "art", magic), "arcane-store"],
+    [entry("tool", "", magic), "arcane-store"],
+    [entry("tool", "art"), "tinkering-store"],
+    [entry("tool", "game"), "general-store"],
+    [entry("tool", ""), "general-store"],
+    [entry("tool", "thieves"), "general-store"],
+    [entry("tool", "music", magic), "musical-store"],
+    [entry("loot", "material"), "arcane-store"],
+    [entry("loot", "material", magic), "arcane-store"],
+    [entry("loot", "art"), "jeweler"],
+    [entry("loot", "treasure"), "jeweler"],
+    [entry("loot", "art", magic), "arcane-store"],
+    [entry("loot", "treasure", magic), "arcane-store"],
+    [entry("loot", "trade"), "general-store"],
+    [entry("loot", "gear", magic), "arcane-store"],
+    [entry("loot", "", magic), "arcane-store"],
+    [entry("loot", "mystery", magic), "arcane-store"],
+    [entry("loot", "gem", magic), "jeweler"],
+    [entry("consumable", ""), "alchemist-apothecary"],
+    [entry("consumable", "", magic), "alchemist-apothecary"],
+    [entry("consumable", "wondrous", magic), "arcane-store"],
+    [entry("consumable", "mystery", magic), "arcane-store"],
+    [entry("consumable", "potion", magic), "alchemist-apothecary"],
+    [entry("equipment", ""), "general-store"],
+    [entry("equipment", "", magic), "arcane-store"],
+  ];
+  for (const [e, shop] of rows) assert.equal(routeOf(e), shop, `${e.type}/${e.system.type?.value}${isMagic(e) ? " magic" : ""}`);
 });
 
 test("a route needs no system block", () => {
   assert.equal(routeOf({ type: "loot" }), "general-store");
   assert.equal(routeOf({ type: "weapon" }), null);
+  assert.equal(routeOf({ type: "tool" }), "general-store");
+  assert.equal(routeOf({ type: "consumable" }), "alchemist-apothecary");
+  assert.equal(routeOf({ type: "equipment" }), "general-store");
 });
 
 const ctx = (tier = "Town", ids = []) => ({ srdIdentifiers: new Set(ids), tier });
@@ -155,16 +203,16 @@ test("priceGp converts a price to gold", () => {
 const cand = (i, over = {}) => ({ uuid: `Compendium.hb.items.${i}`, name: `Item ${i}`, price: { value: 5, denomination: "gp" }, rarity: "", magic: false, ...over });
 const many = (n, over) => Array.from({ length: n }, (_, i) => cand(i, over));
 
-test("a restock draws its tier's share of the pool, the same lines for the same seed", () => {
+test("a restock draws its tier's count from the pool, the same lines for the same seed", () => {
   const draw = seed => sampleSources(many(400), { tier: "Town", clock: "restock", seed, formula: null });
   const a = draw("shelf/1000");
-  assert.equal(a.length, 8, "2% of 400");
+  assert.equal(a.length, 12, "0.6 of √400");
   assert.deepEqual(draw("shelf/1000"), a);
   assert.notDeepEqual(draw("shelf/2000"), a);
-  assert.equal(new Set(a.map(l => l.uuid)).size, 8);
+  assert.equal(new Set(a.map(l => l.uuid)).size, 12);
   assert.ok(a.every(l => l.formula === "2d6+4"));
-  const share = tier => sampleSources(many(500), { tier, clock: "restock", seed: "s", formula: null }).length;
-  assert.deepEqual(["Village", "Town", "City"].map(share), [5, 10, 25], "1%, 2% and 5% of 500");
+  const count = tier => sampleSources(many(100), { tier, clock: "restock", seed: "s", formula: null }).length;
+  assert.deepEqual(["Village", "Town", "City"].map(count), [3, 6, 10], "0.3, 0.6 and 1 of √100");
   assert.deepEqual(sampleSources([], { tier: "City", clock: "restock", seed: "s", formula: null }), []);
 });
 
@@ -178,7 +226,7 @@ test("a magic restock rolls each candidate against its odds, one copy each", () 
   const draw = seed => sampleSources(items, { tier: "City", clock: "magic", seed, formula: null });
   for (const seed of ["a", "b", "c", "d"]) {
     const lines = draw(seed);
-    assert.ok(lines.length <= 3);
+    assert.ok(lines.length <= 8, "a City's count of √50, rounded up at most");
     assert.ok(lines.every(l => l.formula === "1"));
   }
   assert.deepEqual(draw("a"), draw("a"));
@@ -294,39 +342,47 @@ test("the setting is on in a new world and off where shops already trade, once (
   assert.equal(planSourcesDefault(true, false), null);
 });
 
-test("a shop's own count replaces the tier's share: a whole number is fixed, a percentage is of the pool, blank keeps the share (#251)", () => {
+test("a shop's own count replaces the default: a whole number is fixed, a percentage is of the pool, blank is k times the square root of it (#251)", () => {
   const draw = (tier, count, n = 50) => sampleSources(many(n), { tier, clock: "restock", seed: "s", formula: null, count }).length;
-  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, undefined, 500)), [5, 10, 25]);
-  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, null, 500)), [5, 10, 25]);
-  assert.deepEqual([draw("Village", 9), draw("Town", 1), draw("City", 0)], [9, 1, 0], "a fixed count, above the share too");
+  // 400 goods: √ is 20, so a Village draws 6, a Town 12 and a City 20, on either clock's pool.
+  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, undefined, 400)), [6, 12, 20]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => draw(t, null, 400)), [6, 12, 20]);
+  assert.deepEqual([draw("Village", 9), draw("Town", 1), draw("City", 0)], [9, 1, 0], "a fixed count, above the default too");
   assert.equal(draw("Town", 80), 50, "never more than there are candidates");
   assert.deepEqual([draw("Town", "10%", 500), draw("Village", "100%"), draw("City", "0%"), draw("City", "2.5%", 400)], [50, 50, 0, 10], "a share of the pool, whatever the tier");
   const magic = sampleSources(many(50, { rarity: "common", magic: true }), { tier: "City", clock: "magic", seed: "a", formula: null, count: 1 });
   assert.ok(magic.length <= 1);
   const odds = sampleSources(many(500, { rarity: "common", magic: true }), { tier: "City", clock: "magic", seed: "a", formula: null });
-  assert.ok(odds.length > 0 && odds.length <= 25, "the share is a ceiling: each good still rolls its rarity");
+  assert.ok(odds.length > 0 && odds.length <= 23, "the count is a ceiling: each good still rolls its rarity");
 });
 
-test("the default share is 1% of a Village's pool, 2% of a Town's and 5% of a City's, on either clock", () => {
-  assert.deepEqual(["Village", "Town", "City"].map(defaultShare), ["1%", "2%", "5%"]);
-  assert.throws(() => defaultShare("Hamlet"), /tier/);
+test("the default count is 0.3, 0.6 or 1 times the square root of the pool for a Village, Town or City, on either clock (#251, 2026-12-07)", () => {
+  assert.deepEqual(["Village", "Town", "City"].map(t => defaultCount(t, 100)), [3, 6, 10]);
+  assert.deepEqual(["Village", "Town", "City"].map(t => defaultCount(t, 0)), [0, 0, 0]);
+  assert.ok(Math.abs(defaultCount("City", 242) - 15.556) < 0.001, "a City Arcane Store of 242 draws about 16");
+  assert.ok(Math.abs(defaultCount("Town", 11) - 1.99) < 0.01);
+  assert.throws(() => defaultCount("Hamlet", 4), /tier/);
 });
 
-test("a share is rounded by chance: its whole part, plus 1 as often as its fraction (#251)", () => {
+test("a fraction of a good is rounded by chance: its whole part, plus 1 as often as its fraction (#251)", () => {
   const pool = n => ({ tier: "Town", pool: n });
   assert.equal(drawCount(null, { ...pool(0), rand: () => 0 }), 0, "nothing in the books, nothing drawn");
-  assert.equal(drawCount(null, { ...pool(500), rand: () => 0.99 }), 10, "a whole share needs no luck");
-  assert.equal(drawCount(null, { ...pool(40), rand: () => 0.79 }), 1, "0.8: rolled under it");
-  assert.equal(drawCount(null, { ...pool(40), rand: () => 0.81 }), 0, "0.8: rolled over it");
+  assert.equal(drawCount(null, { ...pool(400), rand: () => 0.99 }), 12, "a whole count needs no luck");
+  assert.equal(drawCount(null, { ...pool(1), rand: () => 0.59 }), 1, "0.6 of a good: rolled under it");
+  assert.equal(drawCount(null, { ...pool(1), rand: () => 0.61 }), 0, "0.6: rolled over it");
+  assert.equal(drawCount(null, { ...pool(4), rand: () => 0.19 }), 2, "1.2: the 0.2 comes up");
+  assert.equal(drawCount(null, { ...pool(4), rand: () => 0.21 }), 1);
+  assert.equal(drawCount(null, { tier: "City", pool: 9, rand: () => 0.99 }), 3);
   assert.equal(drawCount("5%", { ...pool(50), rand: () => 0.49 }), 3, "2.5");
   assert.equal(drawCount("5%", { ...pool(50), rand: () => 0.51 }), 2);
+  assert.equal(drawCount("2.5%", { ...pool(40), rand: () => 0.99 }), 1, "2.5% of 40 is 1, not 0.9999999999999999 plus a chance");
   assert.equal(drawCount(7, { ...pool(40), rand: () => { throw new Error("a fixed count rolls nothing"); } }), 7);
   assert.equal(drawCount(0, { ...pool(40), rand: () => 0 }), 0);
   assert.equal(drawCount("100%", { ...pool(40), rand: () => 0.99 }), 40);
-  const ones = Array.from({ length: 2000 }, (_, i) => sampleSources(many(40), { tier: "Town", clock: "restock", seed: `s${i}`, formula: null }).length);
-  assert.ok(ones.every(n => n === 0 || n === 1));
-  const hits = ones.filter(n => n === 1).length;
-  assert.ok(hits > 1500 && hits < 1700, `${hits} of 2000 restocks drew the one good a 0.8 share rounds to`);
+  const draws = Array.from({ length: 2000 }, (_, i) => sampleSources(many(1), { tier: "Town", clock: "restock", seed: `s${i}`, formula: null }).length);
+  assert.ok(draws.every(n => n === 0 || n === 1));
+  const hits = draws.filter(n => n === 1).length;
+  assert.ok(hits > 1100 && hits < 1300, `${hits} of 2000 restocks drew the one good a 0.6 of a good rounds to`);
 });
 
 test("a typed count is blank, a whole number or a percentage 0 to 100; anything else is refused (#251)", () => {

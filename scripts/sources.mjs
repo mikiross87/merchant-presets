@@ -68,11 +68,16 @@ export const isMagic = entry => propertiesOf(entry).includes("mgc");
 
 /**
  * The shop that sells an item, from its index entry, or null when no row of #251's table matches.
+ * The first rows are the ones the table began with; the rest (`routeMore`) take only what those leave.
  *
  * @param {{type: string, system?: object}} entry
  * @returns {string|null}
  */
 export function routeOf(entry) {
+  return routeFirst(entry) ?? routeMore(entry);
+}
+
+function routeFirst(entry) {
   const sub = entry.system?.type?.value ?? "";
   switch (entry.type) {
     case "weapon":
@@ -88,6 +93,37 @@ export function routeOf(entry) {
     case "consumable":
     case "equipment":
       return routeStuff(entry, sub);
+    default:
+      return null;
+  }
+}
+
+/**
+ * The rows added once the demo books showed 452 goods with no shop (#251, 2026-12-07), for what
+ * `routeFirst` leaves: kinds the SRD has no word for (Grim Hollow's `advancedMelee`), items with no
+ * kind at all, and magic ones no shelf of ours has a row for, which go to the Arcane Store.
+ */
+function routeMore(entry) {
+  const sub = entry.system?.type?.value ?? "";
+  const kind = sub.toLowerCase();
+  const magic = isMagic(entry);
+  switch (entry.type) {
+    case "weapon":
+      if (kind.endsWith("melee")) return "armourer-blacksmith";
+      if (kind.endsWith("ranged")) return "fletcher-woodworker";
+      if (!magic) return null;
+      return sub === "" ? "armourer-blacksmith" : sub === "improv" ? "arcane-store" : null;
+    case "tool":
+      return magic ? "arcane-store" : sub === "art" ? "tinkering-store" : "general-store";
+    case "loot":
+      if (sub === "material") return "arcane-store";
+      if (sub === "art" || sub === "treasure") return magic ? "arcane-store" : "jeweler";
+      if (sub === "trade") return "general-store";
+      return magic && sub !== "resource" ? "arcane-store" : null;
+    case "consumable":
+      return sub === "" ? "alchemist-apothecary" : magic ? "arcane-store" : null;
+    case "equipment":
+      return sub === "" ? (magic ? "arcane-store" : "general-store") : null;
     default:
       return null;
   }
@@ -173,16 +209,16 @@ const COIN = { pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01 };
 /** 1 restock in N finds a magic item, by rarity as `[village, town, city]` (MAGIC_ODDS). */
 const MAGIC_ODDS = { common: [4, 3, 2], uncommon: [null, 6, 4], rare: [null, null, 10] };
 
-/** The share of a shop's pool one restock draws from the sources, in percent, as `[village, town, city]`, on either clock. */
-const SHARES = [1, 2, 5];
+/** What a shop's default count multiplies the square root of its pool by, as `[village, town, city]`, on either clock. */
+const ROOTS = [0.3, 0.6, 1];
 
-/** The share a shop of `tier` draws unless it sets its own count, as the field shows it ("2%"). */
-export function defaultShare(tier) {
-  return `${SHARES[tierIndex(tier)]}%`;
+/** The count a shop of `tier` draws from a pool of `pool` goods unless it sets its own, before a fraction is rounded by chance. */
+export function defaultCount(tier, pool) {
+  return ROOTS[tierIndex(tier)] * Math.sqrt(pool);
 }
 
 /**
- * What a GM typed (or an op carries) for the count: `{value: null}` for blank, the tier's default;
+ * What a GM typed (or an op carries) for the count: `{value: null}` for blank, the default count;
  * `{value: n}` for a whole number, a fixed count; `{value: "N%"}` for a percentage 0 to 100, decimals
  * allowed, normalised ("2.50%" is "2.5%"). Null when it is none of these ("5 %" and "1.5" included).
  */
@@ -200,17 +236,18 @@ export function parseCount(typed) {
 
 /**
  * How many goods one restock may draw from a pool of `pool` candidates: a fixed `count` as it is,
- * else a share of the pool (the shop's "N%", or the tier's own). A fraction of a good is rounded by
- * chance, `rand()` against its fractional part: 0.4 is a 40% chance of 1.
+ * a share of the pool for the shop's "N%", else the default (`defaultCount`, which grows with the
+ * square root of the pool). A fraction of a good is rounded by chance, `rand()` against its
+ * fractional part: 0.4 is a 40% chance of 1.
  *
- * @param {number|string|null} count  a whole number, a "N%" share, or null for the tier's share
+ * @param {number|string|null} count  a whole number, a "N%" share, or null for the default
  * @param {{tier: "Village"|"Town"|"City", pool: number, rand: () => number}} opts
  */
 export function drawCount(count, { tier, pool, rand }) {
   if (typeof count === "number") return count;
-  const percent = parseFloat(count ?? defaultShare(tier));
+  const wanted = count == null ? defaultCount(tier, pool) : pool * parseFloat(count) / 100;
   // Rounded to 9 places so 2.5% of 40 is 1 and not 0.9999999999999999 plus a chance.
-  const share = Math.round(pool * percent / 100 * 1e9) / 1e9;
+  const share = Math.round(wanted * 1e9) / 1e9;
   const whole = Math.floor(share);
   return whole + (share > whole && rand() < share - whole ? 1 : 0);
 }
@@ -262,8 +299,8 @@ function seeded(seed) {
 /**
  * A seeded, capped draw from a shop's candidates. `restock` takes the first `cap` of a shuffle,
  * each priced by `formula` or its band; `magic` rolls each shuffled candidate 1 in its rarity's odds
- * and stops at the cap, a find being one copy. The cap is `drawCount`: a share of the candidates
- * (the tier's, unless the shop sets a `count` of its own, a number or a "N%"); `rarity` is what
+ * and stops at the cap, a find being one copy. The cap is `drawCount`: grown with the candidates
+ * (unless the shop sets a `count` of its own, a number or a "N%"); `rarity` is what
  * the shop's highest rarity was raised to.
  *
  * @param {{uuid: string, price: {value: number, denomination: string}, rarity: string}[]} candidates
