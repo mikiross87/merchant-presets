@@ -1690,7 +1690,7 @@
 :is(.shop-sheet, .mp-receipt) .mp-button.is-primary .mp-icon { width: 16px; height: 16px; }
 
 /* The Seal Button component: the wax seal pinned left, the label centred in the space beside it. */
-/* The first four values undo the shared .mp-button base, so the Seal keeps what it inherited. */
+/* justify-content, font-size, line-height and white-space undo the shared .mp-button base, so the Seal keeps what it inherited. */
 .shop-sheet .mp-seal-button {
   justify-content: normal;
   gap: 10px;
