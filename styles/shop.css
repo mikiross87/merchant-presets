@@ -738,7 +738,6 @@
 .shop-sheet .mp-after-label { font: italic 400 13px/14px "Crimson Pro", system-ui, sans-serif; white-space: nowrap; color: var(--mp-muted); }
 .shop-sheet .mp-after-coins { display: flex; align-items: center; gap: 10px; }
 
-/* The Seal Button component: the wax seal pinned left, the label centred in the space beside it. */
 /* The window's main actions glow under the mouse, as dnd5e's own buttons do (dnd5e.css
    `.dnd5e2 button:hover`): the seal is reset from nothing above, so it's given here, and Restock
    now has it on purpose rather than by leaking (#174). Keyboard focus keeps its gold ring. */
@@ -1562,7 +1561,7 @@
     padding: 2px 8px;
     font: 400 11px/13px "Roboto Condensed", system-ui, sans-serif;
   }
-  /* dnd5e's button font (Roboto 700) has always won on this button over the chip font; restated so it stays as it was, not the design's Roboto Condensed. */
+  /* dnd5e's button font (Roboto 700) wins on this button over the chip font; restated so the computed look holds. The design's own font is Roboto Condensed. */
   .shop-sheet .mp-chip.is-small:is(button) { font-family: Roboto, sans-serif; font-weight: 700; }
   .shop-sheet .mp-chip.is-small .mp-icon { width: 11px; height: 11px; }
   .shop-sheet .mp-chip.is-small .mp-dot { width: 6px; height: 6px; }
@@ -1691,6 +1690,7 @@
 :is(.shop-sheet, .mp-receipt) .mp-button.is-primary .mp-icon { width: 16px; height: 16px; }
 
 /* The Seal Button component: the wax seal pinned left, the label centred in the space beside it. */
+/* The first four values undo the shared .mp-button base, so the Seal keeps what it inherited. */
 .shop-sheet .mp-seal-button {
   justify-content: normal;
   gap: 10px;
@@ -1704,11 +1704,10 @@
 .shop-sheet .mp-seal-button:active:not(:disabled) { transform: scale(0.97); }
 .shop-sheet .mp-button.mp-seal-button:disabled { opacity: 1; background: var(--mp-inset); outline-color: var(--mp-line); color: var(--mp-muted); }
 
-/* dnd5e's button styles beat the old rule on these; restated so nothing changes here. The design's
+/* dnd5e's button styles win on these properties; restated so the computed look holds. The design's
    own weight is 500 (follow-up). */
 .shop-sheet .mp-button.mp-restock-now {
   appearance: auto;
-  box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
   font-family: Roboto, sans-serif;
   font-weight: 700;
   scrollbar-width: thin;
@@ -1717,6 +1716,8 @@
   /* Its hover glow eases in as the seal's does (#174). */
   transition: box-shadow 120ms ease;
 }
+/* dnd5e's resting shadow, restated. Held back under focus (the gold ring) and enabled hover (the glow above), which each set their own. */
+.shop-sheet .mp-button.mp-restock-now:not(:focus-visible, :hover:not(:disabled)) { box-shadow: 0 0 8px rgba(0, 0, 0, 0.15); }
 
 /* -------------------------------------------------------------- the call for a haggle (#112, design hQVb5) */
 
