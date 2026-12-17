@@ -1720,8 +1720,8 @@
 .shop-sheet .mp-seal-button:active:not(:disabled) { transform: scale(0.97); }
 .shop-sheet .mp-button.mp-seal-button:disabled { opacity: 1; background: var(--mp-inset); outline-color: var(--mp-line); color: var(--mp-muted); }
 
-/* Restock now used to sit outside the reset, so core's and dnd5e's button styles reached it: these
-   are the ones the design's frames show, kept as they were. */
+/* dnd5e's button styles beat the old rule on these; restated so nothing changes here. The design's
+   own weight is 500 (follow-up). */
 .shop-sheet .mp-button.mp-restock-now {
   appearance: auto;
   box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
