@@ -1588,19 +1588,10 @@
 
   .shop-sheet .buy-tab.active, .shop-sheet .sell-tab.active { flex-direction: column; }
   .shop-sheet .mp-category-bar.mp-narrow-only { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
-  .shop-sheet .mp-category-select {
-    position: relative;
-    flex: 1 1 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: 4px;
-    background: var(--mp-surface);
-    outline: 1px solid var(--mp-line);
-    cursor: pointer;
-  }
-  .shop-sheet .mp-category-select .mp-icon { color: var(--mp-muted); }
+  /* Built on .mp-select: it keeps the box, the ring and the focus rule; this restates the narrow bar's own fit. */
+  .shop-sheet .mp-category-select { flex: 1 1 0; width: auto; gap: 8px; padding: 7px 10px; }
+  /* 14px restores the icon size .mp-select .mp-icon would shrink to 13px; the colours are the bar's own. */
+  .shop-sheet .mp-category-select .mp-icon { width: 14px; height: 14px; color: var(--mp-muted); }
   .shop-sheet .mp-category-select .mp-icon:first-child { color: var(--mp-accent); }
   .shop-sheet .mp-cat-value { flex: 1 1 0; min-width: 0; font: 700 13px/15px Roboto, system-ui, sans-serif; color: var(--mp-text); }
   .shop-sheet .mp-category-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

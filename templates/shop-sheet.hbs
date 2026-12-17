@@ -37,7 +37,7 @@
 {{!-- A narrow window's category dropdown (design r7HIUl): the chosen one, and a native select over it. --}}
 {{#*inline "categoryBar"}}
   <div class="mp-category-bar mp-narrow-only" data-pen="Category bar">
-    <label class="mp-category-select" data-pen="Category select">
+    <label class="mp-select mp-category-select" data-pen="Category select">
       {{mpIcon active.icon pen="Cat icon"}}<span class="mp-cat-value" data-pen="Cat value">{{active.label}}</span><span class="mp-nav-count" data-pen="Cat count">{{active.count}}</span>{{mpIcon "chevron-down" pen="Cat chevron"}}
       <select class="mp-category-native" data-kind="{{kind}}" aria-label="{{active.label}}">
         {{#each categories}}<option value="{{id}}" {{#if active}}selected{{/if}}>{{label}} ({{count}})</option>{{/each}}
