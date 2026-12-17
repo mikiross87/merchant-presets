@@ -54,12 +54,12 @@
     {{#if (or header.fresh header.day)}}
     <div class="mp-today-line mp-wide-only" data-pen="Today line">
       {{#if header.fresh}}
-        <span class="mp-hero-chip mp-fresh-chip" data-pen="Fresh Chip">{{mpIcon "sparkles" pen="Fresh icon"}}<span data-pen="Fresh label">{{localize "MERCHANT_PRESETS.Shop.FreshStockToday"}}</span></span>
+        <span class="mp-chip is-hero mp-fresh-chip" data-pen="Fresh Chip">{{mpIcon "sparkles" pen="Fresh icon"}}<span data-pen="Fresh label">{{localize "MERCHANT_PRESETS.Shop.FreshStockToday"}}</span></span>
       {{/if}}
       {{!-- Today's kind of day (#226, design IS2fO): its line on hover; never the numbers behind it. --}}
       {{#if header.day}}
       {{!-- data-tooltip-text: shown as text, never as HTML, whatever a GM's table says. --}}
-      <span class="mp-hero-chip mp-day-chip" data-pen="Day Chip" data-tooltip-text="{{header.day.text}}">
+      <span class="mp-chip is-hero mp-day-chip" data-pen="Day Chip" data-tooltip-text="{{header.day.text}}">
         {{mpIcon "users" pen="Day icon"}}<span data-pen="Day Label">{{header.day.name}}</span>
       </span>
       {{/if}}
@@ -75,26 +75,26 @@
     <div class="mp-chips mp-wide-only" data-pen="Chips">
       {{!-- No hours chip where shops don't follow the world clock (#149, design RRqQ7). --}}
       {{#if header.hoursChip}}
-      <span class="mp-hero-chip mp-open-chip {{#if header.open}}is-open{{else}}is-closed{{/if}}" data-pen="Open Chip">
+      <span class="mp-chip is-hero mp-open-chip {{#if header.open}}is-open{{else}}is-closed{{/if}}" data-pen="Open Chip">
         <span class="mp-dot" data-pen="Dot"></span><span data-pen="Open Label">{{header.openLabel}}</span>
       </span>
       {{/if}}
-      <span class="mp-hero-chip" data-pen="Kind Chip">
+      <span class="mp-chip is-hero" data-pen="Kind Chip">
         {{mpIcon header.kindIcon pen="Kind icon"}}<span data-pen="Kind Label">{{header.tier}}</span>
       </span>
-      <button type="button" class="mp-hero-chip mp-terms-chip chip-terms" data-pen="Terms Chip" popovertarget="{{appId}}-terms-popover" style="anchor-name: --{{appId}}-terms">
+      <button type="button" class="mp-chip is-hero mp-terms-chip chip-terms" data-pen="Terms Chip" popovertarget="{{appId}}-terms-popover" style="anchor-name: --{{appId}}-terms">
         {{mpIcon "scale" pen="Terms icon"}}<span data-pen="Terms Label">{{header.termsChip}}</span>{{mpIcon "chevron-down" pen="Terms chevron"}}
       </button>
     </div>
     {{!-- A narrow window's short chips (design r7HIUl). --}}
     <div class="mp-chips mp-narrow-only" data-pen="Chips">
       {{#if header.hoursChip}}
-      <span class="mp-nchip {{#if header.open}}is-open{{else}}is-closed{{/if}}" data-pen="Chip {{#if header.shortOpen}}{{header.shortOpen}}{{else}}{{header.openLabel}}{{/if}}">
+      <span class="mp-chip is-hero is-small {{#if header.open}}is-open{{else}}is-closed{{/if}}" data-pen="Chip {{#if header.shortOpen}}{{header.shortOpen}}{{else}}{{header.openLabel}}{{/if}}">
         <span class="mp-dot" data-pen="Dot"></span><span data-pen="Chip text">{{#if header.shortOpen}}{{header.shortOpen}}{{else}}{{header.openLabel}}{{/if}}</span>
       </span>
       {{/if}}
-      <span class="mp-nchip" data-pen="Chip {{header.tier}}">{{mpIcon header.kindIcon pen="Chip icon"}}<span data-pen="Chip text">{{header.tier}}</span></span>
-      <button type="button" class="mp-nchip" data-pen="Chip {{header.shortTerms}}" popovertarget="{{appId}}-terms-popover">{{mpIcon "scale" pen="Chip icon"}}<span data-pen="Chip text">{{header.shortTerms}}</span></button>
+      <span class="mp-chip is-hero is-small" data-pen="Chip {{header.tier}}">{{mpIcon header.kindIcon pen="Chip icon"}}<span data-pen="Chip text">{{header.tier}}</span></span>
+      <button type="button" class="mp-chip is-hero is-small" data-pen="Chip {{header.shortTerms}}" popovertarget="{{appId}}-terms-popover">{{mpIcon "scale" pen="Chip icon"}}<span data-pen="Chip text">{{header.shortTerms}}</span></button>
     </div>
   </div>
   {{#if header.descriptionText}}

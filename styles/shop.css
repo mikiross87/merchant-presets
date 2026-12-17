@@ -119,7 +119,7 @@
 /* Every control the design draws starts from nothing: core's and dnd5e's button styles set sizes,
    borders and fonts the frames don't have. Only single classes go in this list: :is() takes its
    most specific argument's weight, and a heavier one would unset every control's own rules. */
-:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-nchip, .mp-info, .mp-dock-expand),
+:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-info, .mp-dock-expand),
 .shop-sheet .mp-stepper button {
   all: unset;
   box-sizing: border-box;
@@ -127,7 +127,7 @@
   align-items: center;
   cursor: pointer;
 }
-:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-nchip, .mp-info, .mp-dock-expand, .mp-stepper button):focus-visible {
+:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-info, .mp-dock-expand, .mp-stepper button):focus-visible {
   box-shadow: 0 0 0 2px var(--mp-gold-light);
 }
 :is(.shop-sheet, .mp-receipt) :is(.mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-stepper button):disabled { opacity: 0.5; cursor: not-allowed; }
@@ -244,22 +244,12 @@
 .shop-sheet .mp-description p { display: inline; }
 .shop-sheet .mp-description p + p::before { content: " "; }
 .shop-sheet .mp-chips { display: flex; align-items: center; gap: 8px; }
-.shop-sheet .mp-hero-chip {
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #00000040;
-  color: var(--mp-on-dark);
-  font: 400 12px/14px "Roboto Condensed", system-ui, sans-serif;
-  white-space: nowrap;
-  cursor: default;
-}
-.shop-sheet .mp-hero-chip .mp-icon { width: 12px; height: 12px; color: var(--mp-gold-light); }
 .shop-sheet .mp-open-chip.is-open { outline: 1px solid #26b23180; }
 .shop-sheet .mp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mp-muted); }
 .shop-sheet .mp-open-chip.is-open .mp-dot { background: var(--mp-green); }
 .shop-sheet .mp-terms-chip { outline: 1px solid #e3ce9e66; cursor: pointer; }
-.shop-sheet .mp-fresh-chip { background: #e3ce9e33; outline: 1px solid #e3ce9e80; }
+/* Written as .mp-chip.is-hero.mp-fresh-chip so its background outweighs .mp-chip.is-hero's. */
+.shop-sheet .mp-chip.is-hero.mp-fresh-chip { background: #e3ce9e33; outline: 1px solid #e3ce9e80; }
 
 .shop-sheet .mp-purse {
   flex: none;
@@ -1176,10 +1166,16 @@
   color: var(--mp-on-dark);
 }
 .shop-sheet .mp-chip .mp-icon { width: 12px; height: 12px; color: var(--mp-gold-light); }
-.shop-sheet .mp-chip.is-open { outline: 1px solid #26b23180; outline-offset: -1px; }
-.shop-sheet .mp-chip.is-closed { outline: 1px solid #ffffff40; outline-offset: -1px; }
+/* The header's own chip: darker pill, not interactive unless it is a button. */
+.shop-sheet .mp-chip.is-hero { background: #00000040; }
+.shop-sheet .mp-chip.is-hero:not(button) { cursor: default; }
+/* The Settings preview's chips only show what players see: the reset list above gives every .mp-chip a
+   pointer, so this restores the plain cursor they had before. */
+.shop-sheet .settings-preview .mp-chip:not(.is-hero) { cursor: auto; }
+.shop-sheet .settings-preview .mp-chip.is-open { outline: 1px solid #26b23180; outline-offset: -1px; }
+.shop-sheet .settings-preview .mp-chip.is-closed { outline: 1px solid #ffffff40; outline-offset: -1px; }
 .shop-sheet .mp-chip-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mp-green); }
-.shop-sheet .mp-chip.is-closed .mp-chip-dot { background: var(--mp-muted); }
+.shop-sheet .settings-preview .mp-chip.is-closed .mp-chip-dot { background: var(--mp-muted); }
 .shop-sheet .mp-preview-text .mp-meta.is-danger { color: var(--mp-red); }
 .shop-sheet .mp-preview-row {
   align-self: stretch;
@@ -1561,19 +1557,16 @@
   .shop-sheet .mp-portrait { width: 76px; height: 76px; outline-width: 3px; outline-offset: -1.5px; }
   .shop-sheet .mp-shop-name { font-size: 22px; line-height: 30px; }
   .shop-sheet .mp-chips.mp-narrow-only { display: flex; gap: 6px; }
-  .shop-sheet .mp-nchip {
+  .shop-sheet .mp-chip.is-small {
     gap: 5px;
     padding: 2px 8px;
-    border-radius: 999px;
-    background: #00000040;
-    color: var(--mp-on-dark);
     font: 400 11px/13px "Roboto Condensed", system-ui, sans-serif;
-    white-space: nowrap;
   }
-  .shop-sheet span.mp-nchip { cursor: default; }
-  .shop-sheet .mp-nchip .mp-icon { width: 11px; height: 11px; color: var(--mp-gold-light); }
-  .shop-sheet .mp-nchip .mp-dot { width: 6px; height: 6px; }
-  .shop-sheet .mp-nchip.is-open .mp-dot { background: var(--mp-green); }
+  /* dnd5e's button font beats the old .mp-nchip rule on the Terms button; restated so nothing changes. */
+  .shop-sheet .mp-chip.is-small:is(button) { font-family: Roboto, sans-serif; font-weight: 700; }
+  .shop-sheet .mp-chip.is-small .mp-icon { width: 11px; height: 11px; }
+  .shop-sheet .mp-chip.is-small .mp-dot { width: 6px; height: 6px; }
+  .shop-sheet .mp-chip.is-small.is-open .mp-dot { background: var(--mp-green); }
   .shop-sheet .mp-info.mp-narrow-only { display: flex; flex: none; }
   .shop-sheet .mp-info .mp-icon { width: 16px; height: 16px; color: var(--mp-gold-light); }
 
