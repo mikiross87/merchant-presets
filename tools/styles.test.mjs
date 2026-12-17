@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 const SCOPE = ".shop-sheet";
+/** The scope the shared button rules use, so a receipt's button gets them too. */
+const SHARED = ":is(.shop-sheet, .mp-receipt)";
 const RECEIPT = ".chat-message:has(> .message-content > .mp-receipt)";
 /** A receipt selector: the receipt's own block, or the message holding one (maybe under a theme). */
 const receiptScoped = s => /^\.mp-receipt[\s.:-]|^\.mp-receipt$/.test(s) || s.includes(RECEIPT);
@@ -60,7 +62,7 @@ test("a selector list splits at its own commas only", () => {
 test("every shop stylesheet selector is scoped to the shop window", () => {
   const css = readFileSync(new URL("../styles/shop.css", import.meta.url), "utf8");
   const unscoped = selectors(css).flatMap(split)
-    .filter(s => s !== SCOPE && !s.startsWith(`${SCOPE} `) && !s.startsWith(`${SCOPE}.`) && !s.startsWith(`${SCOPE}:`) && !receiptScoped(s));
+    .filter(s => s !== SCOPE && !s.startsWith(`${SCOPE} `) && !s.startsWith(`${SCOPE}.`) && !s.startsWith(`${SCOPE}:`) && !s.startsWith(`${SHARED} `) && !receiptScoped(s));
   assert.deepEqual(unscoped, []);
 });
 

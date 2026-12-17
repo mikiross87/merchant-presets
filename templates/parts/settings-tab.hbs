@@ -97,7 +97,7 @@
 
 {{!-- A narrow window's way around (design bXBEW): the sections as a dropdown, like the categories. --}}
 <div class="mp-category-bar mp-narrow-only" data-pen="Section bar">
-  <label class="mp-category-select" data-pen="Section select">
+  <label class="mp-select mp-category-select" data-pen="Section select">
     {{mpIcon activeSection.icon pen="Section icon"}}<span class="mp-cat-value" data-pen="Section value">{{activeSection.label}}</span>{{mpIcon "chevron-down" pen="Section chevron"}}
     <select class="mp-category-native mp-section-native" aria-label="{{activeSection.label}}">
       {{#each sections}}<option value="{{id}}" {{#if active}}selected{{/if}}>{{label}}</option>{{/each}}
@@ -431,7 +431,7 @@
         {{/if}}
       </div>
       {{#unless readOnly}}
-      <button type="button" class="mp-restock-now" data-action="restockNow" data-pen="Restock now" {{disabled (not restock.table)}}>
+      <button type="button" class="mp-button is-primary is-large mp-restock-now" data-action="restockNow" data-pen="Restock now" {{disabled (not restock.table)}}>
         {{mpIcon "refresh-cw" pen="Icon"}}<span data-pen="Label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Now"}}</span>
       </button>
       {{/unless}}
@@ -590,7 +590,7 @@
       <span class="mp-kicker" data-pen="Header label">{{localize "MERCHANT_PRESETS.Shop.Settings.Preview.InHeader"}}</span>
       <div class="mp-day-preview" data-pen="Day preview">
         <div class="mp-day-strip" data-pen="Header strip">
-          <span class="mp-hero-chip mp-day-chip" data-pen="Day Chip">{{mpIcon "users" pen="Day icon"}}<span data-pen="Day Label">{{preview.customers.day.name}}</span></span>
+          <span class="mp-chip is-hero mp-day-chip" data-pen="Day Chip">{{mpIcon "users" pen="Day icon"}}<span data-pen="Day Label">{{preview.customers.day.name}}</span></span>
         </div>
         <div class="mp-day-tip" data-pen="Day tip"><span data-pen="Day tip text">{{preview.customers.day.text}}</span></div>
       </div>
