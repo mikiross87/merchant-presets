@@ -431,7 +431,7 @@
         {{/if}}
       </div>
       {{#unless readOnly}}
-      <button type="button" class="mp-restock-now" data-action="restockNow" data-pen="Restock now" {{disabled (not restock.table)}}>
+      <button type="button" class="mp-button is-primary is-large mp-restock-now" data-action="restockNow" data-pen="Restock now" {{disabled (not restock.table)}}>
         {{mpIcon "refresh-cw" pen="Icon"}}<span data-pen="Label">{{localize "MERCHANT_PRESETS.Shop.Settings.Restock.Now"}}</span>
       </button>
       {{/unless}}

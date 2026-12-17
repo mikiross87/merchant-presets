@@ -5,7 +5,7 @@
   <div class="mp-notice is-{{tone}}" data-pen="Notice">{{mpIcon icon pen="Notice icon"}}<span data-pen="Notice text">{{text}}</span></div>
 {{/inline}}
 {{#*inline "sealButton"}}
-  <button type="button" class="mp-seal-button" data-action="{{action}}" data-pen="Seal Button" {{#if disabled}}disabled{{/if}}>
+  <button type="button" class="mp-button is-primary mp-seal-button" data-action="{{action}}" data-pen="Seal Button" {{#if disabled}}disabled{{/if}}>
     <span class="mp-wax" data-pen="Wax Seal">{{mpIcon icon pen="Seal mark"}}</span><span class="mp-seal-label" data-pen="Seal label">{{label}}</span>
   </button>
 {{/inline}}

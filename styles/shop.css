@@ -119,7 +119,7 @@
 /* Every control the design draws starts from nothing: core's and dnd5e's button styles set sizes,
    borders and fonts the frames don't have. Only single classes go in this list: :is() takes its
    most specific argument's weight, and a heavier one would unset every control's own rules. */
-.shop-sheet :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-seal-button, .mp-nchip, .mp-info, .mp-dock-expand),
+:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-nchip, .mp-info, .mp-dock-expand),
 .shop-sheet .mp-stepper button {
   all: unset;
   box-sizing: border-box;
@@ -127,10 +127,10 @@
   align-items: center;
   cursor: pointer;
 }
-.shop-sheet :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-seal-button, .mp-nchip, .mp-info, .mp-dock-expand, .mp-stepper button, .mp-restock-now):focus-visible {
+:is(.shop-sheet, .mp-receipt) :is(.mp-npc-sheet, .mp-close, .mp-hero-chip, .mp-buyer-row, .mp-tab, .mp-nav-link, .mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-nchip, .mp-info, .mp-dock-expand, .mp-stepper button):focus-visible {
   box-shadow: 0 0 0 2px var(--mp-gold-light);
 }
-.shop-sheet :is(.mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-stepper button):disabled { opacity: 0.5; cursor: not-allowed; }
+:is(.shop-sheet, .mp-receipt) :is(.mp-reset, .mp-button, .mp-icon-button, .mp-add, .mp-stepper button):disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Window Bar: core's header, as the design draws it. */
 .shop-sheet > .window-header {
@@ -749,22 +749,10 @@
 .shop-sheet .mp-after-coins { display: flex; align-items: center; gap: 10px; }
 
 /* The Seal Button component: the wax seal pinned left, the label centred in the space beside it. */
-.shop-sheet .mp-seal-button {
-  flex: none;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 4px;
-  background: var(--mp-seal);
-  outline: 1px solid var(--mp-gold);
-  color: var(--mp-on-dark);
-  transition: transform 120ms ease, box-shadow 120ms ease;
-}
-.shop-sheet .mp-seal-button:active:not(:disabled) { transform: scale(0.97); }
 /* The window's main actions glow under the mouse, as dnd5e's own buttons do (dnd5e.css
    `.dnd5e2 button:hover`): the seal is reset from nothing above, so it's given here, and Restock
    now has it on purpose rather than by leaking (#174). Keyboard focus keeps its gold ring. */
 .shop-sheet :is(.mp-seal-button, .mp-restock-now):hover:not(:disabled, :focus-visible) { box-shadow: 0 0 5px var(--color-shadow-primary); }
-.shop-sheet .mp-seal-button:disabled { cursor: not-allowed; background: var(--mp-inset); outline-color: var(--mp-line); color: var(--mp-muted); }
 .shop-sheet .mp-seal-button:disabled .mp-wax { background: var(--mp-line); outline: 1px solid var(--mp-line); color: var(--mp-muted); }
 .shop-sheet .mp-wax {
   flex: none;
@@ -1103,7 +1091,7 @@
 
 .shop-sheet .mp-rules { display: flex; align-items: center; gap: 10px; }
 .shop-sheet .mp-rules-none { flex: 1 1 0; font: 400 12px/14px Roboto, system-ui, sans-serif; color: var(--mp-muted); }
-.shop-sheet .mp-button {
+:is(.shop-sheet, .mp-receipt) .mp-button {
   flex: none;
   justify-content: center;
   gap: 8px;
@@ -1465,30 +1453,6 @@
 .shop-sheet .settings-section .mp-till-note { align-self: flex-start; }
 .shop-sheet .mp-last-line { font: 400 13px/15px Roboto, system-ui, sans-serif; white-space: nowrap; color: var(--mp-text); }
 .shop-sheet .mp-last-text .mp-hint { white-space: nowrap; }
-.shop-sheet .mp-restock-now {
-  text-transform: none;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  background: var(--mp-seal);
-  outline: 1px solid var(--mp-gold);
-  font: 500 14px/16px Roboto, system-ui, sans-serif;
-  white-space: nowrap;
-  color: #ffffff;
-  cursor: pointer;
-  /* Its hover glow eases in as the seal's does (#174). */
-  transition: box-shadow 120ms ease;
-}
-.shop-sheet .mp-restock-now .mp-icon { width: 16px; height: 16px; }
-.shop-sheet .mp-restock-now:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* -------------------------------------------------------------- trade receipt (design z5RBkd) */
 
@@ -1554,25 +1518,12 @@
 .mp-receipt.mp-haggle-card .mp-haggle-gm .mp-icon { flex: none; width: 12px; height: 12px; color: var(--mp-muted); }
 .mp-receipt.mp-haggle-card .mp-haggle-gm span { font: 400 12px/14px "Roboto Condensed", system-ui, sans-serif; white-space: nowrap; color: var(--mp-muted); }
 .mp-receipt.mp-haggle-card .mp-haggle-roll {
-  all: unset;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-sizing: border-box;
+  flex: 0 1 auto;
   padding: 6px 12px;
-  border-radius: 4px;
-  background: var(--mp-seal);
-  outline: 1px solid var(--mp-gold);
   outline-offset: -1px;
-  color: var(--mp-on-dark);
   font: 500 13px/15px Roboto, system-ui, sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
 }
-.mp-receipt.mp-haggle-card .mp-haggle-roll:disabled { opacity: 0.5; cursor: not-allowed; }
-.mp-receipt.mp-haggle-card .mp-haggle-roll:focus-visible { box-shadow: 0 0 0 2px var(--mp-gold-light); }
-.mp-receipt.mp-haggle-card .mp-haggle-roll .mp-icon { flex: none; width: 14px; height: 14px; }
+.mp-receipt.mp-haggle-card .mp-button.mp-haggle-roll .mp-icon { flex: none; width: 14px; height: 14px; }
 
 /* -------------------------------------------------------------- motion */
 
@@ -1751,9 +1702,37 @@
   color: var(--mp-text);
 }
 .shop-sheet .mp-form-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
-.shop-sheet .mp-button.is-large { padding: 8px 16px; font: 500 14px/16px Roboto, system-ui, sans-serif; }
-.shop-sheet .mp-button.is-primary { background: var(--mp-seal); outline-color: var(--mp-gold); color: var(--mp-on-dark); }
-.shop-sheet .mp-button.is-primary .mp-icon { width: 16px; height: 16px; }
+:is(.shop-sheet, .mp-receipt) .mp-button.is-large { padding: 8px 16px; font: 500 14px/16px Roboto, system-ui, sans-serif; }
+:is(.shop-sheet, .mp-receipt) .mp-button.is-primary { background: var(--mp-seal); outline-color: var(--mp-gold); color: var(--mp-on-dark); }
+:is(.shop-sheet, .mp-receipt) .mp-button.is-primary .mp-icon { width: 16px; height: 16px; }
+
+/* The Seal Button component: the wax seal pinned left, the label centred in the space beside it. */
+.shop-sheet .mp-seal-button {
+  justify-content: normal;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: normal;
+  white-space: normal;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.shop-sheet .mp-button.mp-seal-button .mp-icon { width: 14px; height: 14px; }
+.shop-sheet .mp-seal-button:active:not(:disabled) { transform: scale(0.97); }
+.shop-sheet .mp-button.mp-seal-button:disabled { opacity: 1; background: var(--mp-inset); outline-color: var(--mp-line); color: var(--mp-muted); }
+
+/* Restock now used to sit outside the reset, so core's and dnd5e's button styles reached it: these
+   are the ones the design's frames show, kept as they were. */
+.shop-sheet .mp-button.mp-restock-now {
+  appearance: auto;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
+  font-family: Roboto, sans-serif;
+  font-weight: 700;
+  scrollbar-width: thin;
+  text-align: center;
+  text-rendering: auto;
+  /* Its hover glow eases in as the seal's does (#174). */
+  transition: box-shadow 120ms ease;
+}
 
 /* -------------------------------------------------------------- the call for a haggle (#112, design hQVb5) */
 
