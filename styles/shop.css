@@ -1562,7 +1562,7 @@
     padding: 2px 8px;
     font: 400 11px/13px "Roboto Condensed", system-ui, sans-serif;
   }
-  /* dnd5e's button font beats the old .mp-nchip rule on the Terms button; restated so nothing changes. */
+  /* dnd5e's button font (Roboto 700) has always won on this button over the chip font; restated so it stays as it was, not the design's Roboto Condensed. */
   .shop-sheet .mp-chip.is-small:is(button) { font-family: Roboto, sans-serif; font-weight: 700; }
   .shop-sheet .mp-chip.is-small .mp-icon { width: 11px; height: 11px; }
   .shop-sheet .mp-chip.is-small .mp-dot { width: 6px; height: 6px; }
